@@ -116,6 +116,7 @@
   .prow input[type=text] { background: transparent; padding: 9px 4px; }
   .pnum { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: .8rem; font-weight: 700; color: #fff; background: var(--pink); }
   .pnum.empty { background: var(--line); color: var(--muted); }
+  .pill.everyone { background: var(--gold); color: #3a2a00; font-weight: 700; }
   .chg { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: var(--gold); color: #3a2a00; }
   .day-people .mrow select { background: transparent; padding: 9px 6px; }
   .mrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; background: var(--field); border-radius: 12px; padding: 2px 2px 2px 4px; }
@@ -460,7 +461,7 @@
       drawn: n => `${n} équipes tirées au sort !`, draw_first: 'Fais d’abord le tirage des équipes',
       confirm_reassign: n => `Re-répartir les équipes sur les ${n} repas à venir ?`, reassigned: 'Repas re-répartis', nothing_left: 'Aucun repas à venir',
       confirm_del_team: n => `Supprimer « ${n} » ? Ses repas n’auront plus d’équipe.`,
-      sheet_team: 'Équipe', day_people: 'Personnes ce soir', nobody: 'Personne pour l’instant', changed: 'modifié ce soir', changed_hint: 'Équipe modifiée pour ce soir seulement.', reset_team: 'Revenir à l’équipe', new_name_ph: 'Nouveau nom…', no_more_people: 'Tous les participants sont déjà là. Tape un nouveau nom.', sheet_hint: 'Touche un plat pour l’ouvrir ou le fermer. Le bouton à droite indique si on le fait.',
+      sheet_team: 'Équipe', day_people: 'Personnes ce soir', nobody: 'Personne pour l’instant', changed: 'modifié ce soir', changed_hint: 'Équipe modifiée pour ce soir seulement.', reset_team: 'Revenir à l’équipe', new_name_ph: 'Nouveau nom…', no_more_people: 'Tous les participants sont déjà là. Tape un nouveau nom.', everyone: 'Tout le monde', sheet_hint: 'Touche un plat pour l’ouvrir ou le fermer. Le bouton à droite indique si on le fait.',
       recipe: 'Recette', notes: 'Notes / étapes', notes_ph: 'Lien de la recette, étapes, temps de cuisson…', ingredients: 'Ingrédients',
       no_ings: 'Aucun ingrédient. Ajoute-les ci-dessous.', ing_ph: 'Ingrédient (ou + pour une ligne vide)', ing: 'Ingrédient', qty: 'Qté',
       add: 'Ajouter', bought: 'Pris aux courses', make_it: 'On en fait ?', close: 'Fermer',
@@ -501,7 +502,7 @@
       drawn: n => `${n} teams drawn!`, draw_first: 'Draw the teams first',
       confirm_reassign: n => `Reshuffle the teams over the ${n} upcoming meals?`, reassigned: 'Meals reshuffled', nothing_left: 'No upcoming meals',
       confirm_del_team: n => `Delete “${n}”? Its meals will have no team.`,
-      sheet_team: 'Team', day_people: 'People tonight', nobody: 'Nobody yet', changed: 'changed tonight', changed_hint: 'Team changed for tonight only.', reset_team: 'Back to the team', new_name_ph: 'New name…', no_more_people: 'Everyone is already here. Type a new name.', sheet_hint: 'Tap a course to open or close it. The switch on the right says whether we make it.',
+      sheet_team: 'Team', day_people: 'People tonight', nobody: 'Nobody yet', changed: 'changed tonight', changed_hint: 'Team changed for tonight only.', reset_team: 'Back to the team', new_name_ph: 'New name…', no_more_people: 'Everyone is already here. Type a new name.', everyone: 'Everyone', sheet_hint: 'Tap a course to open or close it. The switch on the right says whether we make it.',
       recipe: 'Recipe', notes: 'Notes / steps', notes_ph: 'Recipe link, steps, cooking time…', ingredients: 'Ingredients',
       no_ings: 'No ingredients. Add them below.', ing_ph: 'Ingredient (or + for an empty line)', ing: 'Ingredient', qty: 'Qty',
       add: 'Add', bought: 'Bought', make_it: 'Making it?', close: 'Close',
@@ -663,9 +664,11 @@
   const teamName = (tm) => { const m = /^(?:Équipe|Team) (\d+)$/.exec(tm.name || ''); return m ? t('team_n', +m[1]) : tm.name; };
   const teamLabel = (tm) => tm ? (tm.members.filter(Boolean).join(' & ') || teamName(tm)) : t('no_team');
   // Personnes d'un soir : celles choisies pour ce soir-là, sinon celles de l'équipe
-  const slotPeople = (id) => { const s = slot(id); if (s.members) return s.members.filter(Boolean); const tm = teamById(s.teamId); return tm ? tm.members.filter(Boolean) : []; };
-  const slotLabel = (id) => { const p = slotPeople(id); if (p.length) return p.join(' & '); const tm = teamById(slot(id).teamId); return tm ? teamName(tm) : t('no_team'); };
-  const slotInitials = (id) => slotPeople(id).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '–';
+  const ALL = '*';   // « Tout le monde » : tous les participants cuisinent ce soir-là
+  const isAll = (id) => !!(slot(id).members && slot(id).members.includes(ALL));
+  const slotPeople = (id) => { const s = slot(id); if (isAll(id)) return allPeople(); if (s.members) return s.members.filter(Boolean); const tm = teamById(s.teamId); return tm ? tm.members.filter(Boolean) : []; };
+  const slotLabel = (id) => { if (isAll(id)) return t('everyone'); const p = slotPeople(id); if (p.length) return p.join(' & '); const tm = teamById(slot(id).teamId); return tm ? teamName(tm) : t('no_team'); };
+  const slotInitials = (id) => isAll(id) ? '★' : slotPeople(id).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '–';
   const allPeople = () => [...new Set([...(S.config.people || '').split('\n'), ...S.config.teams.flatMap(x => x.members)].map(x => (x || '').trim()).filter(Boolean))];
   const initials = (tm) => tm ? (tm.members.filter(Boolean).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '?') : '–';
 
@@ -953,13 +956,14 @@
     $('#day-edit-btn').classList.toggle('on', dayEdit);
     const people = slotPeople(cur);
     if (!dayEdit) {
-      box.innerHTML = (people.length ? people.map(m => `<span class="pill">${esc(m)}</span>`).join('') : `<span class="muted">${esc(t('nobody'))}</span>`) +
+      box.innerHTML = (isAll(cur) ? `<span class="pill everyone">★ ${esc(t('everyone'))}</span>` : '') + (people.length ? people.map(m => `<span class="pill">${esc(m)}</span>`).join('') : `<span class="muted">${esc(t('nobody'))}</span>`) +
         (data.members ? `<div class="muted" style="margin-top:4px">${esc(t('changed_hint'))}</div>` : '');
       return;
     }
-    const list = data.members ? data.members : people.slice();
-    const opts = (sel) => { const all = allPeople(); if (sel && !all.includes(sel)) all.push(sel);
-      return all.map(n => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join(''); };
+    const list = isAll(cur) ? [ALL] : data.members ? data.members : people.slice();
+    const opts = (sel) => { const all = allPeople(); if (sel && sel !== ALL && !all.includes(sel)) all.push(sel);
+      return `<option value="${ALL}" ${sel === ALL ? 'selected' : ''}>★ ${esc(t('everyone'))}</option>` +
+        all.map(n => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join(''); };
     box.innerHTML = list.map((m, i) => `<div class="mrow" data-di="${i}">
         <select class="dm-sel" aria-label="${esc(t('person'))}">${opts(m)}</select>
         <button class="icon dm-del" aria-label="${esc(t('remove'))}">${icon('i-x')}</button></div>`).join('') +
@@ -978,14 +982,15 @@
     const tm = teamById(slot(cur).teamId); if (tm) $('#sheet-sub').textContent = `${teamName(tm)} · ${slotLabel(cur)}`;
     renderDayMembers(true);
   }
-  const dayList = () => (slot(cur).members || slotPeople(cur)).slice();
+  const dayList = () => isAll(cur) ? allPeople() : (slot(cur).members || slotPeople(cur)).slice();
   $('#day-edit-btn').addEventListener('click', () => { dayEdit = !dayEdit; renderDayMembers(true); });
   $('#day-members').addEventListener('change', e => {
     if (!e.target.classList.contains('dm-sel')) return;
-    const l = dayList(); l[+e.target.closest('.mrow').dataset.di] = e.target.value; setDayMembers(l);
+    if (e.target.value === ALL) return setDayMembers([ALL]);   // tout le monde ce soir
+    const l = isAll(cur) ? [] : dayList(); l[isAll(cur) ? 0 : +e.target.closest('.mrow').dataset.di] = e.target.value; setDayMembers(l.filter(Boolean));
   });
   $('#day-members').addEventListener('click', e => {
-    if (e.target.closest('.dm-del')) { const l = dayList(); l.splice(+e.target.closest('.mrow').dataset.di, 1); setDayMembers(l); }
+    if (e.target.closest('.dm-del')) { if (isAll(cur)) return setDayMembers([]); const l = dayList(); l.splice(+e.target.closest('.mrow').dataset.di, 1); setDayMembers(l); }
     else if (e.target.closest('#dm-add')) {
       const l = dayList(), free = allPeople().find(n => !l.includes(n));
       if (!free) return toast(t('no_more_people'));
