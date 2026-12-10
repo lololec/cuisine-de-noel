@@ -170,6 +170,8 @@
   /* Entrée / plat / dessert dans le panneau */
   .course { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden; transition: opacity .2s; }
   .course.off { opacity: .6; }
+  .course:not(.off) { box-shadow: 0 0 0 2px rgba(52,199,89,.45), var(--shadow); }
+  .toggle.act input:checked + span { background: #34c759; box-shadow: 0 0 0 3px rgba(52,199,89,.25); }
   .course-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
   .course-tog { flex: 1; display: flex; align-items: center; gap: 12px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 4px 0; min-height: 48px; }
   .course-tog:disabled { cursor: default; }
@@ -592,14 +594,26 @@
     const c = v.courses || {}, out = { teamId: v.teamId || null, courses: {} };
     for (const k of COURSES) {
       const x = c[k.key] || {}, legacy = k.key === 'plat';
-      out.courses[k.key] = { on: x.on === undefined ? true : !!x.on, recipe: x.recipe ?? (legacy ? v.recipe || '' : ''), notes: x.notes ?? (legacy ? v.notes || '' : '') };
+      const recipe = x.recipe ?? (legacy ? v.recipe || '' : ''), notes = x.notes ?? (legacy ? v.notes || '' : '');
+      // « active » : désactivé par défaut. Les anciennes données (champ « on », activé partout par défaut)
+      // ne restent activées que si une recette ou des notes ont déjà été saisies.
+      const on = x.active !== undefined ? !!x.active : !!(recipe.trim() || notes.trim());
+      out.courses[k.key] = { on, recipe, notes };
     }
     return out;
   }
   function normConfig(d) {
     return { people: d.people || '', teams: JSON.parse(JSON.stringify(d.teams || [])), start: d.start || DEF_START, end: d.end || DEF_END };
   }
-  function saveLocal() { lsSet(LOCAL_KEY, JSON.stringify(S)); }
+  const storeSlot = (s) => {
+    const courses = {};
+    for (const k in s.courses) courses[k] = { active: !!s.courses[k].on, recipe: s.courses[k].recipe, notes: s.courses[k].notes };
+    return { teamId: s.teamId || null, courses };
+  };
+  function saveLocal() {
+    const slots = {}; for (const id in S.slots) slots[id] = storeSlot(S.slots[id]);
+    lsSet(LOCAL_KEY, JSON.stringify({ config: S.config, slots, ings: S.ings }));
+  }
   function loadLocal() {
     try {
       const s = JSON.parse(lsGet(LOCAL_KEY));
@@ -626,7 +640,7 @@
     db.doc(path).delete().then(ok, onWriteError);
   }
   const saveConfig = () => write('config/main', { people: S.config.people, teams: S.config.teams, start: S.config.start, end: S.config.end });
-  const saveSlot = (id) => { const s = slot(id); write('slots/' + id, { id, teamId: s.teamId || null, courses: s.courses }); };
+  const saveSlot = (id) => write('slots/' + id, { id, ...storeSlot(slot(id)) });
   const saveIng = (ing) => write('ings/' + ing.id, { ...ing });
   const delIng = (id) => { delete S.ings[id]; remove('ings/' + id); };
 
@@ -930,7 +944,7 @@
             <span style="flex:1"><b>${esc(label)}</b><span class="csum">${sum}${cd.on && ings.length ? ` · ${esc(t('taken_n', taken, ings.length))}` : ''}</span></span>
             ${cd.on ? `<svg class="i chev"><use href="#i-chev"/></svg>` : ''}
           </button>
-          <label class="toggle" title="${esc(t('make_it'))}"><input type="checkbox" class="course-on" ${cd.on ? 'checked' : ''} aria-label="${esc(t('make_it'))} ${esc(label)}"><span></span></label>
+          <label class="toggle act" title="${esc(t('make_it'))}"><input type="checkbox" class="course-on" ${cd.on ? 'checked' : ''} aria-label="${esc(t('make_it'))} ${esc(label)}"><span></span></label>
         </div>
         ${open ? `<div class="course-body">
           <div class="field">
