@@ -116,6 +116,8 @@
   .prow input[type=text] { background: transparent; padding: 9px 4px; }
   .pnum { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: .8rem; font-weight: 700; color: #fff; background: var(--pink); }
   .pnum.empty { background: var(--line); color: var(--muted); }
+  .chg { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: var(--gold); color: #3a2a00; }
+  .day-people .mrow select { background: transparent; padding: 9px 6px; }
   .mrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; background: var(--field); border-radius: 12px; padding: 2px 2px 2px 4px; }
   .mrow input[type=text] { background: transparent; padding: 9px 6px; }
   .mrow.dragging { opacity: .3; }
@@ -377,6 +379,13 @@
       <label class="lbl" for="sheet-team" data-i18n="sheet_team"></label>
       <select id="sheet-team"></select>
     </div>
+    <div class="card day-people">
+      <div class="row" style="flex-wrap:nowrap">
+        <div style="flex:1; font-weight:700" data-i18n="day_people"></div>
+        <button class="pillbtn" id="day-edit-btn"></button>
+      </div>
+      <div id="day-members" style="margin-top:10px"></div>
+    </div>
     <p class="muted" style="margin:0 4px 10px" data-i18n="sheet_hint"></p>
     <div id="sheet-courses"></div>
   </div>
@@ -451,7 +460,7 @@
       drawn: n => `${n} équipes tirées au sort !`, draw_first: 'Fais d’abord le tirage des équipes',
       confirm_reassign: n => `Re-répartir les équipes sur les ${n} repas à venir ?`, reassigned: 'Repas re-répartis', nothing_left: 'Aucun repas à venir',
       confirm_del_team: n => `Supprimer « ${n} » ? Ses repas n’auront plus d’équipe.`,
-      sheet_team: 'Équipe', sheet_hint: 'Touche un plat pour l’ouvrir ou le fermer. Le bouton à droite indique si on le fait.',
+      sheet_team: 'Équipe', day_people: 'Personnes ce soir', nobody: 'Personne pour l’instant', changed: 'modifié ce soir', changed_hint: 'Équipe modifiée pour ce soir seulement.', reset_team: 'Revenir à l’équipe', new_name_ph: 'Nouveau nom…', no_more_people: 'Tous les participants sont déjà là. Tape un nouveau nom.', sheet_hint: 'Touche un plat pour l’ouvrir ou le fermer. Le bouton à droite indique si on le fait.',
       recipe: 'Recette', notes: 'Notes / étapes', notes_ph: 'Lien de la recette, étapes, temps de cuisson…', ingredients: 'Ingrédients',
       no_ings: 'Aucun ingrédient. Ajoute-les ci-dessous.', ing_ph: 'Ingrédient (ou + pour une ligne vide)', ing: 'Ingrédient', qty: 'Qté',
       add: 'Ajouter', bought: 'Pris aux courses', make_it: 'On en fait ?', close: 'Fermer',
@@ -492,7 +501,7 @@
       drawn: n => `${n} teams drawn!`, draw_first: 'Draw the teams first',
       confirm_reassign: n => `Reshuffle the teams over the ${n} upcoming meals?`, reassigned: 'Meals reshuffled', nothing_left: 'No upcoming meals',
       confirm_del_team: n => `Delete “${n}”? Its meals will have no team.`,
-      sheet_team: 'Team', sheet_hint: 'Tap a course to open or close it. The switch on the right says whether we make it.',
+      sheet_team: 'Team', day_people: 'People tonight', nobody: 'Nobody yet', changed: 'changed tonight', changed_hint: 'Team changed for tonight only.', reset_team: 'Back to the team', new_name_ph: 'New name…', no_more_people: 'Everyone is already here. Type a new name.', sheet_hint: 'Tap a course to open or close it. The switch on the right says whether we make it.',
       recipe: 'Recipe', notes: 'Notes / steps', notes_ph: 'Recipe link, steps, cooking time…', ingredients: 'Ingredients',
       no_ings: 'No ingredients. Add them below.', ing_ph: 'Ingredient (or + for an empty line)', ing: 'Ingredient', qty: 'Qty',
       add: 'Add', bought: 'Bought', make_it: 'Making it?', close: 'Close',
@@ -591,7 +600,7 @@
   let db = null, readOnly = false;
   function normSlot(v) {
     v = v || {};
-    const c = v.courses || {}, out = { teamId: v.teamId || null, courses: {} };
+    const c = v.courses || {}, out = { teamId: v.teamId || null, members: Array.isArray(v.members) ? v.members.slice() : null, courses: {} };
     for (const k of COURSES) {
       const x = c[k.key] || {}, legacy = k.key === 'plat';
       const recipe = x.recipe ?? (legacy ? v.recipe || '' : ''), notes = x.notes ?? (legacy ? v.notes || '' : '');
@@ -608,7 +617,7 @@
   const storeSlot = (s) => {
     const courses = {};
     for (const k in s.courses) courses[k] = { active: !!s.courses[k].on, recipe: s.courses[k].recipe, notes: s.courses[k].notes };
-    return { teamId: s.teamId || null, courses };
+    return { teamId: s.teamId || null, members: s.members ? s.members.slice() : null, courses };
   };
   function saveLocal() {
     const slots = {}; for (const id in S.slots) slots[id] = storeSlot(S.slots[id]);
@@ -653,6 +662,11 @@
   const teamColor = (tm) => tm ? COLORS[S.config.teams.indexOf(tm) % COLORS.length] : 'var(--line)';
   const teamName = (tm) => { const m = /^(?:Équipe|Team) (\d+)$/.exec(tm.name || ''); return m ? t('team_n', +m[1]) : tm.name; };
   const teamLabel = (tm) => tm ? (tm.members.filter(Boolean).join(' & ') || teamName(tm)) : t('no_team');
+  // Personnes d'un soir : celles choisies pour ce soir-là, sinon celles de l'équipe
+  const slotPeople = (id) => { const s = slot(id); if (s.members) return s.members.filter(Boolean); const tm = teamById(s.teamId); return tm ? tm.members.filter(Boolean) : []; };
+  const slotLabel = (id) => { const p = slotPeople(id); if (p.length) return p.join(' & '); const tm = teamById(slot(id).teamId); return tm ? teamName(tm) : t('no_team'); };
+  const slotInitials = (id) => slotPeople(id).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '–';
+  const allPeople = () => [...new Set([...(S.config.people || '').split('\n'), ...S.config.teams.flatMap(x => x.members)].map(x => (x || '').trim()).filter(Boolean))];
   const initials = (tm) => tm ? (tm.members.filter(Boolean).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '?') : '–';
 
   // ---------- Onglets
@@ -877,11 +891,11 @@
       }).join('') : `<span class="recipe empty">${esc(t('no_meal'))}</span>`;
       html += `<button class="meal" data-slot="${s.id}">
         <span class="left">
-          <span class="avatar" style="--c:${teamColor(tm)}">${esc(initials(tm))}</span>
+          <span class="avatar" style="--c:${teamColor(tm)}">${esc(slotInitials(s.id))}</span>
           <span>
             <span class="when"><svg class="i"><use href="#${s.meal.icon}"/></svg>${esc(t('meal_' + s.meal.key))}</span>
-            <div class="members">${esc(teamLabel(tm))}</div>
-            ${tm ? `<div class="tname">${esc(teamName(tm))}</div>` : ''}
+            <div class="members">${esc(slotLabel(s.id))}</div>
+            ${tm || data.members ? `<div class="tname">${tm ? esc(teamName(tm)) : ''}${data.members ? `<span class="chg">${esc(t('changed'))}</span>` : ''}</div>` : ''}
           </span>
         </span>
         <span class="right">${lines}
@@ -907,7 +921,7 @@
   const openState = {};
   const isOpen = (k) => openState[cur + '_' + k] !== false;
   function openSheet(id) {
-    cur = id; fillSheet(true);
+    cur = id; dayEdit = false; fillSheet(true);
     $('#sheet').classList.add('open'); $('#backdrop').classList.add('open');
     document.body.style.overflow = 'hidden';
   }
@@ -921,13 +935,70 @@
     if (!s) return closeSheet();
     const data = slot(cur), tm = teamById(data.teamId);
     $('#sheet-title').textContent = `${dayLabel(s.date)} · ${t('meal_' + s.meal.key)}`;
-    $('#sheet-sub').textContent = tm ? `${teamName(tm)} · ${teamLabel(tm)}` : t('no_team');
+    $('#sheet-sub').textContent = tm ? `${teamName(tm)} · ${slotLabel(cur)}` : slotLabel(cur);
     if (force || document.activeElement !== $('#sheet-team')) {
       $('#sheet-team').innerHTML = `<option value="">${esc(t('no_team'))}</option>` +
         S.config.teams.map(t2 => `<option value="${esc(t2.id)}" ${t2.id === data.teamId ? 'selected' : ''}>${esc(teamName(t2))} · ${esc(teamLabel(t2))}</option>`).join('');
     }
+    renderDayMembers(force);
     renderCourses(force);
   }
+
+  // Personnes de ce soir : mode lecture (pastilles) ou mode édition (menus déroulants)
+  let dayEdit = false;
+  function renderDayMembers(force) {
+    const box = $('#day-members'), data = slot(cur);
+    if (!force && box.contains(document.activeElement)) return;
+    $('#day-edit-btn').textContent = t(dayEdit ? 'done' : 'edit');
+    $('#day-edit-btn').classList.toggle('on', dayEdit);
+    const people = slotPeople(cur);
+    if (!dayEdit) {
+      box.innerHTML = (people.length ? people.map(m => `<span class="pill">${esc(m)}</span>`).join('') : `<span class="muted">${esc(t('nobody'))}</span>`) +
+        (data.members ? `<div class="muted" style="margin-top:4px">${esc(t('changed_hint'))}</div>` : '');
+      return;
+    }
+    const list = data.members ? data.members : people.slice();
+    const opts = (sel) => { const all = allPeople(); if (sel && !all.includes(sel)) all.push(sel);
+      return all.map(n => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join(''); };
+    box.innerHTML = list.map((m, i) => `<div class="mrow" data-di="${i}">
+        <select class="dm-sel" aria-label="${esc(t('person'))}">${opts(m)}</select>
+        <button class="icon dm-del" aria-label="${esc(t('remove'))}">${icon('i-x')}</button></div>`).join('') +
+      `<div class="row" style="margin-top:8px">
+        <button class="btn small ghost" id="dm-add">${esc(t('add_person'))}</button>
+        ${data.members ? `<button class="btn small ghost" id="dm-reset">${esc(t('reset_team'))}</button>` : ''}
+      </div>
+      <form class="row" id="dm-new" style="margin-top:8px; flex-wrap:nowrap">
+        <input type="text" id="dm-new-name" placeholder="${esc(t('new_name_ph'))}" autocomplete="off">
+        <button class="btn small" type="submit">${esc(t('add'))}</button>
+      </form>`;
+  }
+  function setDayMembers(list) {
+    slot(cur).members = list; saveSlot(cur);
+    $('#sheet-sub').textContent = slotLabel(cur);
+    const tm = teamById(slot(cur).teamId); if (tm) $('#sheet-sub').textContent = `${teamName(tm)} · ${slotLabel(cur)}`;
+    renderDayMembers(true);
+  }
+  const dayList = () => (slot(cur).members || slotPeople(cur)).slice();
+  $('#day-edit-btn').addEventListener('click', () => { dayEdit = !dayEdit; renderDayMembers(true); });
+  $('#day-members').addEventListener('change', e => {
+    if (!e.target.classList.contains('dm-sel')) return;
+    const l = dayList(); l[+e.target.closest('.mrow').dataset.di] = e.target.value; setDayMembers(l);
+  });
+  $('#day-members').addEventListener('click', e => {
+    if (e.target.closest('.dm-del')) { const l = dayList(); l.splice(+e.target.closest('.mrow').dataset.di, 1); setDayMembers(l); }
+    else if (e.target.closest('#dm-add')) {
+      const l = dayList(), free = allPeople().find(n => !l.includes(n));
+      if (!free) return toast(t('no_more_people'));
+      l.push(free); setDayMembers(l);
+    }
+    else if (e.target.closest('#dm-reset')) { slot(cur).members = null; saveSlot(cur); fillSheet(true); }
+  });
+  $('#day-members').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#dm-new-name').value.trim(); if (!name) return;
+    const l = dayList(); l.push(name); setDayMembers(l);
+  });
+
   function renderCourses(force) {
     const box = $('#sheet-courses'), a = document.activeElement;
     if (!force && box.contains(a) && (a.type === 'text' || a.tagName === 'TEXTAREA')) return;
@@ -978,7 +1049,7 @@
     const end = e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; sheet.style.transition = ''; sheet.style.transform = ''; if (dy > 120) closeSheet(); };
     head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
   }
-  $('#sheet-team').addEventListener('change', e => { slot(cur).teamId = e.target.value || null; saveSlot(cur); fillSheet(true); });
+  $('#sheet-team').addEventListener('change', e => { slot(cur).teamId = e.target.value || null; slot(cur).members = null; saveSlot(cur); fillSheet(true); });
 
   const courseKey = (el) => el.closest('.course')?.dataset.course;
   $('#sheet-courses').addEventListener('click', e => {
@@ -1050,9 +1121,9 @@
         total += ings.length; taken += ings.filter(i => i.taken).length;
         html += `<div class="card">
           <div class="team-head" style="margin-bottom:4px">
-            <div class="avatar" style="--c:${teamColor(tm)}">${esc(initials(tm))}</div>
+            <div class="avatar" style="--c:${teamColor(tm)}">${esc(slotInitials(s.id))}</div>
             <div style="flex:1"><div style="font-weight:700"><span class="ck" style="--c:${c.color}">${esc(t('c_' + c.key))}</span> ${esc(data.courses[c.key].recipe || t('recipe_q'))}</div>
-            <div class="muted">${esc(shortDay(s.date))} · ${esc(t('meal_' + s.meal.key))} · ${esc(teamLabel(tm))}</div></div>
+            <div class="muted">${esc(shortDay(s.date))} · ${esc(t('meal_' + s.meal.key))} · ${esc(slotLabel(s.id))}</div></div>
           </div>${ings.map(ingRow).join('')}</div>`;
       }
     }
