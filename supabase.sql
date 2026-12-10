@@ -9,6 +9,9 @@ create table if not exists public.kv (
 
 alter table public.kv enable row level security;
 
+-- Droits d'accès pour le rôle public (les projets récents ne les donnent plus automatiquement)
+grant select, insert, update, delete on public.kv to anon, authenticated;
+
 -- Toute personne qui a le lien de la page peut lire et modifier (appli entre amis / en famille).
 drop policy if exists "kv lecture" on public.kv;
 drop policy if exists "kv ajout" on public.kv;
