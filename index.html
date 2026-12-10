@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cuisine de Noël</title>
-<meta name="claude:search" content="Application partagée pour tirer au sort des équipes de deux qui cuisinent chacune un repas, midi et soir, pendant une semaine de vacances. Un récap de la semaine montre chaque repas avec l'équipe à gauche et l'entrée, le plat et le dessert à droite ; un panneau qui monte du bas permet d'activer chaque plat, choisir sa recette et cocher les ingrédients pendant les courses. Style application iPhone, dégradé violet, mode nuit, glisser-déposer des personnes entre équipes.">
+<meta name="claude:search" content="Application partagée pour tirer au sort des équipes de deux qui cuisinent chacune le dîner d'un soir pendant une semaine de vacances. Un récap de la semaine montre chaque repas avec l'équipe à gauche et l'entrée, le plat et le dessert à droite ; un panneau qui monte du bas permet d'activer chaque plat, choisir sa recette et cocher les ingrédients pendant les courses. Style application iPhone, dégradé violet, mode nuit, glisser-déposer des personnes entre équipes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -403,7 +403,7 @@
   const THEME_KEY = 'tirage-cuisine-theme';
   const LANG_KEY = 'tirage-cuisine-lang';
   const DEF_START = '2026-12-20', DEF_END = '2026-12-26', MAX_DAYS = 60;
-  const MEALS = [{ key: 'midi', icon: 'i-sunrise' }, { key: 'soir', icon: 'i-night' }];
+  const MEALS = [{ key: 'soir', icon: 'i-night' }];   // un seul repas par jour : le dîner (les anciennes données du midi sont ignorées)
   const COURSES = [
     { key: 'entree', color: 'linear-gradient(135deg,#4fbf7d,#1e7a46)' },
     { key: 'plat', color: 'linear-gradient(135deg,#e0464e,#a81d27)' },
@@ -432,7 +432,7 @@
       days_n: n => `${n} jour${n > 1 ? 's' : ''}`, dates_err: 'Le dernier jour doit être après le premier',
       dates_max: n => `${n} jours maximum`, dates_saved: n => `Semaine mise à jour : ${n} jour${n > 1 ? 's' : ''}`,
       hist_h: 'Historique', hist_hint: 'Les jours passés sont rangés ici automatiquement.', hist_empty: 'Aucun jour passé pour l’instant.',
-      meal_midi: 'Midi', meal_soir: 'Soir',
+      meal_midi: 'Midi', meal_soir: 'Dîner',
       c_entree: 'Entrée', c_plat: 'Plat', c_dessert: 'Dessert',
       none_entree: 'Pas d’entrée', none_plat: 'Pas de plat', none_dessert: 'Pas de dessert',
       ph_entree: 'Ex : velouté, foie gras, salade…', ph_plat: 'Ex : gratin dauphinois, chapon…', ph_dessert: 'Ex : bûche de Noël, tarte…',

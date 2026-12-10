@@ -3,7 +3,7 @@
 Petite appli web pour organiser les repas d'une semaine de vacances :
 
 - **Équipes** : tirage au sort d'équipes de 2, modifiables par glisser-déposer.
-- **Semaine** : chaque repas (midi et soir) avec son équipe, et entrée / plat / dessert, chacun activable.
+- **Semaine** : un dîner par soir avec son équipe, et entrée / plat / dessert, chacun activable.
 - **Courses** : liste des ingrédients de tous les repas à venir, avec un toggle « pris ».
 - **Historique** : les jours passés y sont rangés automatiquement.
 - Mode nuit, français / anglais, dates de début et de fin réglables.
