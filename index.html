@@ -111,6 +111,11 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: .92rem; margin: 0 6px 6px 0; }
   .chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
   .chip { padding: 3px 9px; border-radius: 999px; font-size: .76rem; color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+  .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+  .prow { display: flex; align-items: center; gap: 8px; background: var(--field); border-radius: 14px; padding: 4px 4px 4px 6px; }
+  .prow input[type=text] { background: transparent; padding: 9px 4px; }
+  .pnum { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: .8rem; font-weight: 700; color: #fff; background: var(--pink); }
+  .pnum.empty { background: var(--line); color: var(--muted); }
   .mrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; background: var(--field); border-radius: 12px; padding: 2px 2px 2px 4px; }
   .mrow input[type=text] { background: transparent; padding: 9px 6px; }
   .mrow.dragging { opacity: .3; }
@@ -314,8 +319,10 @@
     <div class="sec"><h2 data-i18n="participants_h"></h2></div>
     <div class="card">
       <p class="muted" style="margin:0 0 10px" data-i18n="participants_hint"></p>
-      <textarea id="people" placeholder="Alice&#10;Bob&#10;Chloé&#10;David"></textarea>
+      <div id="people" class="people-grid"></div>
       <div class="row" style="margin-top:12px">
+        <button class="btn ghost" id="btn-add-person" data-i18n="add_participant"></button>
+        <span class="spacer"></span>
         <button class="btn pink" id="btn-draw"><svg class="i"><use href="#i-dice"/></svg><span data-i18n="draw"></span></button>
       </div>
     </div>
@@ -431,7 +438,7 @@
       ph_entree: 'Ex : velouté, foie gras, salade…', ph_plat: 'Ex : gratin dauphinois, chapon…', ph_dessert: 'Ex : bûche de Noël, tarte…',
       to_choose: 'À choisir…', recipe_to_choose: 'Recette à choisir…', no_meal: 'Pas de repas',
       taken_n: (a, b) => `${a}/${b} pris`, no_team: 'Aucune équipe',
-      participants_h: 'Participants', participants_hint: 'Un nom par ligne. Le tirage fait des équipes de 2 (une équipe de 3 si le nombre est impair).',
+      participants_h: 'Participants', participants_hint: 'Une case par personne. Entrée ajoute une case. Le tirage fait des équipes de 2 (une équipe de 3 si le nombre est impair).', add_participant: '+ Participant', person_n: n => `Personne ${n}`, count_people: n => `${n} participant${n > 1 ? 's' : ''}`,
       draw: 'Tirer au sort', teams_h: 'Équipes', add_team: '+ Équipe', edit: 'Modifier', done: 'Terminé',
       drag_hint: 'Fais glisser une personne avec la poignée pour la changer d’équipe.',
       teams_empty1: 'Aucune équipe pour l’instant.', teams_empty2: 'Ajoute les participants puis lance le tirage.',
@@ -472,7 +479,7 @@
       ph_entree: 'E.g. soup, salad, terrine…', ph_plat: 'E.g. roast chicken, potato gratin…', ph_dessert: 'E.g. Yule log, pie…',
       to_choose: 'To choose…', recipe_to_choose: 'Recipe to choose…', no_meal: 'No meal',
       taken_n: (a, b) => `${a}/${b} bought`, no_team: 'No team',
-      participants_h: 'Participants', participants_hint: 'One name per line. The draw makes teams of 2 (one team of 3 if the number is odd).',
+      participants_h: 'Participants', participants_hint: 'One box per person. Enter adds a box. The draw makes teams of 2 (one team of 3 if the number is odd).', add_participant: '+ Participant', person_n: n => `Person ${n}`, count_people: n => `${n} participant${n > 1 ? 's' : ''}`,
       draw: 'Draw teams', teams_h: 'Teams', add_team: '+ Team', edit: 'Edit', done: 'Done',
       drag_hint: 'Drag a person by the handle to move them to another team.',
       teams_empty1: 'No teams yet.', teams_empty2: 'Add the participants, then draw the teams.',
@@ -678,7 +685,42 @@
     while (order.length < list.length) order = order.concat(shuffle(S.config.teams.map(x => x.id)));
     list.forEach((s, i) => { slot(s.id).teamId = order[i]; saveSlot(s.id); });
   }
-  $('#people').addEventListener('input', e => { S.config.people = e.target.value; later('config', saveConfig); });
+  // Participants : une case par personne (stocké comme avant, un nom par ligne)
+  const peopleList = () => { const l = (S.config.people || '').split('\n'); return l.length ? l : ['']; };
+  const setPeople = (l) => { S.config.people = l.join('\n'); };
+  function renderPeople(force) {
+    const box = $('#people');
+    if (!force && box.contains(document.activeElement)) return;
+    let l = peopleList(); if (!l.length || l.every(x => x === '') && l.length < 1) l = [''];
+    box.innerHTML = l.map((n, i) => `<div class="prow" data-pi="${i}">
+        <span class="pnum ${n.trim() ? '' : 'empty'}">${esc(n.trim() ? n.trim()[0].toUpperCase() : i + 1)}</span>
+        <input type="text" class="pname" value="${esc(n)}" placeholder="${esc(t('person_n', i + 1))}" aria-label="${esc(t('person_n', i + 1))}" autocomplete="off">
+        <button class="icon pdel" aria-label="${esc(t('remove'))}">${icon('i-x')}</button>
+      </div>`).join('');
+  }
+  function focusPerson(i) { const el = document.querySelector(`#people [data-pi="${i}"] input`); if (el) { el.focus(); el.select(); } }
+  $('#people').addEventListener('input', e => {
+    const row = e.target.closest('.prow'); if (!row) return;
+    const l = peopleList(); l[+row.dataset.pi] = e.target.value; setPeople(l);
+    const v = e.target.value.trim(), num = row.querySelector('.pnum');
+    num.textContent = v ? v[0].toUpperCase() : +row.dataset.pi + 1; num.classList.toggle('empty', !v);
+    later('config', saveConfig);
+  });
+  $('#people').addEventListener('keydown', e => {
+    const row = e.target.closest('.prow'); if (!row) return;
+    const i = +row.dataset.pi, l = peopleList();
+    if (e.key === 'Enter') { e.preventDefault(); l.splice(i + 1, 0, ''); setPeople(l); saveConfig(); renderPeople(true); focusPerson(i + 1); }
+    else if (e.key === 'Backspace' && e.target.value === '' && l.length > 1) { e.preventDefault(); l.splice(i, 1); setPeople(l); saveConfig(); renderPeople(true); focusPerson(Math.max(0, i - 1)); }
+  });
+  $('#people').addEventListener('click', e => {
+    const del = e.target.closest('.pdel'); if (!del) return;
+    const l = peopleList(); l.splice(+del.closest('.prow').dataset.pi, 1); setPeople(l.length ? l : ['']);
+    saveConfig(); renderPeople(true);
+  });
+  $('#btn-add-person').addEventListener('click', () => {
+    const l = peopleList().filter((x, i, a) => !(x === '' && i === a.length - 1)); l.push(''); setPeople(l);
+    saveConfig(); renderPeople(true); focusPerson(l.length - 1);
+  });
   $('#btn-draw').addEventListener('click', async () => {
     const names = S.config.people.split('\n').map(s => s.trim()).filter(Boolean);
     if (names.length < 2) return toast(t('need2'));
@@ -1025,8 +1067,7 @@
   }
   let lastDay = toISO(today0());
   function renderAll(force) {
-    const p = $('#people');
-    if (force || document.activeElement !== p) p.value = S.config.people || '';
+    renderPeople(force);
     renderStats(); renderTeams(force); renderRecap(); renderHistory(); renderShopping(force); fillSheet(false);
   }
   // À minuit, le jour passé part dans l'historique
