@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuisine de Noël</title>
+<meta name="claude:search" content="Application partagée pour tirer au sort des équipes de deux qui cuisinent chacune un repas, midi et soir, pendant une semaine de vacances. Un récap de la semaine montre chaque repas avec l'équipe à gauche et l'entrée, le plat et le dessert à droite ; un panneau qui monte du bas permet d'activer chaque plat, choisir sa recette et cocher les ingrédients pendant les courses. Style application iPhone, dégradé violet, mode nuit, glisser-déposer des personnes entre équipes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /*
+  VOICE: chaleureux et festif, comme une app iPhone soignée habillée pour Noël.
+  IDEA: le calendrier de l'Avent de la cuisine, une case par jour.
+  PICTURE: l'en-tête rouge Noël avec sa carte de chiffres qui chevauche, puis les jours.
+  COLOUR and TYPE: rouge Noël dominant, vert sapin en appui, or en accent, neige pour le fond; Inter / SF.
+  LAYOUT: une colonne, cartes arrondies, barre d'onglets vert sapin en bas, panneau 80 % × 95 % depuis le bas.
+  */
+  :root {
+    color-scheme: light;
+    --bg: #f6f3ee; --card: #ffffff; --ink: #1f1a17; --muted: #857a72;
+    --line: rgba(70,40,30,.12); --soft: #f8e9e7; --field: #f5f1ec;
+    --accent: #c62d35; --accent-ink: #a8212a;
+    --grad: linear-gradient(135deg, #d8363f 0%, #b3202a 55%, #8c1820 100%);
+    --pink: linear-gradient(135deg, #e0464e 0%, #b81f29 100%);
+    --gold: #e2b23c;
+    --green: #2e9a5a; --red: #d93a32;
+    --shadow: 0 6px 24px rgba(120,35,30,.08), 0 1px 2px rgba(0,0,0,.04);
+    --day: #e5eee6; --day-edge: rgba(30,100,60,.16);
+    --bar: #164a32; --bar-edge: rgba(10,50,30,.45); --bar-active: #22704b; --bar-ink: #cfe3d6; --bar-on: #ffd768;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --bg: #0d1210; --card: #18201c; --ink: #f3efe9; --muted: #9aa39d;
+    --line: rgba(255,255,255,.09); --soft: #2a1d1d; --field: #232b27;
+    --accent: #ff6b6b; --accent-ink: #ff8a85;
+    --grad: linear-gradient(135deg, #7d1820 0%, #5a1017 55%, #3a0b10 100%);
+    --pink: linear-gradient(135deg, #d8363f 0%, #9e1c25 100%);
+    --gold: #f0c75a;
+    --shadow: 0 6px 24px rgba(0,0,0,.45);
+    --day: #121c17; --day-edge: rgba(90,180,120,.18);
+    --bar: #3e7358; --bar-edge: rgba(255,255,255,.26); --bar-active: #5a9a78; --bar-ink: #eef6f0; --bar-on: #ffe08a;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body {
+    font: 16px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); overflow-x: clip;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+    transition: background .3s, color .3s;
+  }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* En-tête */
+  .hero { background: var(--grad); color: #fff; padding: 22px 20px 70px; border-radius: 0 0 32px 32px; }
+  .hero-in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .hero h1 { margin: 0; font-size: clamp(26px, 6vw, 34px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+  .hero .sub { opacity: .85; font-size: .92rem; margin-top: 4px; }
+  .round {
+    width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; flex: none;
+    background: rgba(255,255,255,.22); color: #fff; display: grid; place-items: center;
+    backdrop-filter: blur(10px);
+  }
+  .stats {
+    max-width: 720px; margin: -52px auto 0; position: relative; z-index: 2;
+    background: var(--card); border-radius: 24px; box-shadow: var(--shadow);
+    display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; margin-inline: max(16px, calc((100% - 720px)/2));
+  }
+  .stat { padding: 14px 18px; text-align: center; }
+  .stat:nth-child(odd) { border-right: 1px solid var(--line); }
+  .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .stat b { display: block; font-size: 1.35rem; font-weight: 700; letter-spacing: -.01em; }
+  .stat span { font-size: .8rem; color: var(--muted); }
+  .sync { text-align: center; font-size: .78rem; color: var(--muted); margin: 10px 0 0; }
+
+  main { max-width: 760px; margin: 0 auto; padding: 8px 16px 120px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 22px 4px 10px; }
+  .sec h2 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; flex: 1; }
+  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; padding: 8px 4px; min-height: 40px; }
+
+  .card { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .btn {
+    border: 0; border-radius: 14px; padding: 11px 18px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: #fff; min-height: 44px; display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+  }
+  .btn.pink { background: var(--pink); box-shadow: 0 6px 18px rgba(198,45,53,.35); }
+  .btn.ghost { background: var(--soft); color: var(--accent-ink); }
+  .btn.green { background: var(--green); }
+  .btn.small { padding: 7px 14px; min-height: 38px; font-size: .9rem; border-radius: 12px; }
+  .icon { border: 0; background: transparent; cursor: pointer; padding: 8px; border-radius: 10px; color: var(--muted); min-width: 38px; min-height: 38px; display: grid; place-items: center; }
+  .icon:hover { background: var(--soft); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+  input[type=text], textarea, select {
+    width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; border-radius: 12px;
+    border: 0; background: var(--field); color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 100px; }
+
+  /* Équipes */
+  .teams-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+  .team { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 14px; transition: box-shadow .2s, transform .2s; }
+  .team.drop { box-shadow: 0 0 0 3px var(--accent), var(--shadow); transform: scale(1.015); }
+  .team-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .avatar { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .9rem; flex: none; background: var(--c); }
+  .team-name-t { font-weight: 700; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: .92rem; margin: 0 6px 6px 0; }
+  .chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { padding: 3px 9px; border-radius: 999px; font-size: .76rem; color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+  .mrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; background: var(--field); border-radius: 12px; padding: 2px 2px 2px 4px; }
+  .mrow input[type=text] { background: transparent; padding: 9px 6px; }
+  .mrow.dragging { opacity: .3; }
+  .grip { cursor: grab; touch-action: none; color: var(--muted); padding: 8px 4px; display: grid; place-items: center; border: 0; background: none; }
+  .grip:active { cursor: grabbing; }
+  .drag-ghost {
+    position: fixed; z-index: 200; pointer-events: none; padding: 10px 16px; border-radius: 14px;
+    background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 14px 40px rgba(0,0,0,.25);
+    transform: translate(-50%, -50%) rotate(-2deg) scale(1.05);
+  }
+  .placeholder { height: 4px; border-radius: 2px; background: var(--accent); margin: 2px 0 6px; }
+
+  /* Récap */
+  .day {
+    background: var(--day); border: 1px solid var(--day-edge); border-radius: 28px;
+    padding: 4px 10px 2px; margin-top: 16px;
+  }
+  .day .meal:last-child { margin-bottom: 10px; }
+  :root.dark .day .meal { background: #1f2a24; }
+  .day-title { font-weight: 700; font-size: 1.05rem; margin: 10px 6px 10px; letter-spacing: -.01em; }
+  .day-title::first-letter { text-transform: uppercase; }
+  .meal {
+    width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); align-items: stretch;
+    background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 0; margin-bottom: 10px; overflow: hidden;
+    transition: transform .15s;
+  }
+  .meal:active { transform: scale(.985); }
+  .meal .left { padding: 14px; display: flex; gap: 10px; align-items: center; border-right: 1px solid var(--line); }
+  .meal .right { padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+  .when { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  .when svg { width: 14px; height: 14px; }
+  .members { font-weight: 600; font-size: .95rem; line-height: 1.25; }
+  .tname { font-size: .78rem; color: var(--muted); }
+  .rlabel { font-size: .74rem; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .recipe { font-weight: 700; font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .recipe.empty { color: var(--muted); font-weight: 500; font-style: italic; }
+  .count { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: .78rem; color: var(--muted); }
+  .count.full { color: var(--green); }
+  .count svg { width: 14px; height: 14px; }
+  @media (max-width: 420px) {
+    .meal .left { flex-direction: column; align-items: flex-start; gap: 6px; }
+  }
+
+  .cline { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
+  .cline .recipe { font-size: .93rem; }
+  .ck {
+    flex: none; display: inline-block; font-size: .68rem; font-weight: 700; color: #fff; background: var(--c);
+    padding: 2px 7px; border-radius: 999px; min-width: 56px; text-align: center; vertical-align: 1px;
+  }
+
+  /* Entrée / plat / dessert dans le panneau */
+  .course { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden; transition: opacity .2s; }
+  .course.off { opacity: .6; }
+  .course-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+  .course-tog { flex: 1; display: flex; align-items: center; gap: 12px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 4px 0; min-height: 48px; }
+  .course-tog:disabled { cursor: default; }
+  .course-tog b { display: block; font-size: 1.02rem; }
+  .csum { display: block; font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cdot { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; background: var(--c); flex: none; }
+  .course-tog .chev { color: var(--muted); transition: transform .25s; }
+  .course.open .course-tog .chev { transform: rotate(90deg); }
+  .course-body { padding: 14px; border-top: 1px solid var(--line); animation: fade .2s ease; }
+
+  /* Panneau bas : 80 % de large, 95 % de haut */
+  .backdrop { position: fixed; inset: 0; background: rgba(10,8,30,.4); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 50; }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 10%; width: 80%; bottom: 0; height: 95dvh; z-index: 60;
+    background: var(--bg); transform: translateY(105%); visibility: hidden;
+    transition: transform .4s cubic-bezier(.2,.9,.25,1), visibility 0s .4s;
+    display: flex; flex-direction: column; border-radius: 28px 28px 0 0; overflow: hidden;
+    box-shadow: 0 -10px 40px rgba(0,0,0,.2);
+  }
+  .sheet.open { transform: translateY(0); visibility: visible; transition: transform .4s cubic-bezier(.2,.9,.25,1); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .sheet.open, .backdrop, .panel.active { transition: none; animation: none; } }
+  .sheet-head { padding: 8px 18px 14px; background: var(--card); touch-action: none; border-bottom: 1px solid var(--line); }
+  .grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 2px auto 12px; }
+  .sheet-title { font-weight: 700; font-size: 1.1rem; }
+  .sheet-title::first-letter { text-transform: uppercase; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 18px; }
+  label.lbl { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin: 0 0 6px 4px; }
+  .field { margin-bottom: 14px; }
+
+  .ing { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .ing:last-child { border-bottom: 0; }
+  .ing input[type=text] { padding: 9px 11px; }
+  .ing .qty { width: 92px; flex: none; }
+  .ing { transition: opacity .2s; }
+  .ing.taken input[type=text] { opacity: .45; text-decoration: line-through; color: var(--muted); }
+  .ing.taken .ing-del { opacity: .45; }
+  .toggle { position: relative; width: 51px; height: 31px; flex: none; }
+  .toggle input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .toggle span { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: background .25s; }
+  :root.dark .toggle span { background: #39393d; }
+  .toggle span::after { content: ""; position: absolute; width: 27px; height: 27px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: transform .25s; box-shadow: 0 3px 8px rgba(0,0,0,.18); }
+  .toggle input:checked + span { background: var(--green); }
+  .toggle input:checked + span::after { transform: translateX(20px); }
+  .toggle input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+  .progress { height: 6px; background: var(--soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+  .progress > div { height: 100%; background: var(--green); border-radius: 999px; transition: width .3s; }
+  .empty-state { text-align: center; padding: 34px 12px; color: var(--muted); }
+
+  /* Barre d'onglets */
+  .tabbar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40;
+    display: flex; gap: 4px; padding: 6px; border-radius: 26px; width: min(420px, calc(100% - 28px));
+    background: var(--bar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 12px 34px rgba(10,50,30,.3), 0 0 0 1px var(--bar-edge);
+  }
+  .tabbar button { color: var(--bar-ink) !important; }
+  .tabbar button.active { color: var(--bar-on) !important; }
+  .tabbar button {
+    flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-size: .72rem; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 20px; cursor: pointer; min-height: 52px;
+  }
+  .tabbar button.active, :root.dark .tabbar button.active { color: var(--accent); background: var(--bar-active); }
+
+  .modal { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; background: rgba(10,8,30,.4); backdrop-filter: blur(4px); padding: 20px; }
+  .modal.open { display: flex; }
+  .modal .card { max-width: 340px; width: 100%; margin: 0; text-align: center; padding: 22px 18px 16px; }
+  .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(30px); opacity: 0; background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 14px; transition: .25s; z-index: 100; font-size: .92rem; font-weight: 500; pointer-events: none; }
+  .toast.show { transform: translateX(-50%); opacity: 1; }
+  .hero-btns { display: flex; gap: 8px; }
+  .pillbtn {
+    display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: .9rem;
+    padding: 8px 14px; min-height: 40px; border-radius: 999px; background: var(--soft); color: var(--accent-ink);
+    transition: background .2s, color .2s, box-shadow .2s;
+  }
+  .pillbtn svg.i { width: 18px; height: 18px; }
+  .pillbtn.on { background: var(--accent); color: #fff; box-shadow: 0 6px 16px rgba(198,45,53,.3); }
+  .round.lang { font: inherit; font-weight: 800; font-size: .85rem; letter-spacing: .02em; }
+  input[type=date] { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 0; background: var(--field); color: var(--ink); min-height: 44px; }
+  .dates-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  .daycount { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--soft); color: var(--accent-ink); font-weight: 700; font-size: .9rem; }
+  .tabbar { width: min(480px, calc(100% - 20px)) !important; }
+  .day.past .meal { opacity: .9; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.8.2 4.8 1.8 5.4 4.9"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.2l2.3 11h10.8l2.2-8H6.6"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r=".8"/><circle cx="15" cy="15" r=".8"/><circle cx="15" cy="9" r=".8"/><circle cx="9" cy="15" r=".8"/></symbol>
+  <symbol id="i-sunrise" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M3 12h2M19 12h2M5.6 5.6 7 7M18.4 5.6 17 7"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M19 14A7 7 0 0 1 10 5a7 7 0 1 0 9 9z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</svg>
+
+<header class="hero">
+  <div class="hero-in">
+    <div style="flex:1">
+      <h1 data-i18n="title">Cuisine de Noël</h1>
+      <div class="sub" id="hero-sub"></div>
+    </div>
+    <div class="hero-btns">
+      <button class="round lang" id="lang-btn">FR</button>
+      <button class="round" id="theme-btn"><svg class="i"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="stats">
+  <div class="stat"><b id="st-teams">0</b><span data-i18n="st_teams"></span></div>
+  <div class="stat"><b id="st-people">0</b><span data-i18n="st_people"></span></div>
+  <div class="stat"><b id="st-recipes">0/0</b><span data-i18n="st_recipes"></span></div>
+  <div class="stat"><b id="st-ings">0/0</b><span data-i18n="st_ings"></span></div>
+</div>
+<p class="sync" id="sync"></p>
+
+<main>
+  <section id="panel-recap" class="panel active">
+    <div class="sec">
+      <h2 data-i18n="week_h"></h2>
+      <button class="pillbtn" id="btn-dates" aria-expanded="false"><svg class="i"><use href="#i-cal"/></svg><span data-i18n="dates_btn"></span></button>
+      <button class="link" id="btn-reassign" data-i18n="reassign"></button>
+    </div>
+    <div class="card" id="dates-card" style="display:none">
+      <div class="dates-grid">
+        <div><label class="lbl" for="d-start" data-i18n="dates_start"></label><input type="date" id="d-start"></div>
+        <div><label class="lbl" for="d-end" data-i18n="dates_end"></label><input type="date" id="d-end"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span class="daycount" id="d-count"></span>
+        <span class="spacer"></span>
+        <button class="btn ghost small" id="d-cancel" data-i18n="cancel"></button>
+        <button class="btn small" id="d-save" data-i18n="dates_save"></button>
+      </div>
+    </div>
+    <p class="muted" style="margin:-4px 4px 0" data-i18n="week_hint"></p>
+    <div id="recap"></div>
+  </section>
+
+  <section id="panel-teams" class="panel">
+    <div class="sec"><h2 data-i18n="participants_h"></h2></div>
+    <div class="card">
+      <p class="muted" style="margin:0 0 10px" data-i18n="participants_hint"></p>
+      <textarea id="people" placeholder="Alice&#10;Bob&#10;Chloé&#10;David"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="btn pink" id="btn-draw"><svg class="i"><use href="#i-dice"/></svg><span data-i18n="draw"></span></button>
+      </div>
+    </div>
+    <div class="sec">
+      <h2 data-i18n="teams_h"></h2>
+      <button class="link" id="btn-add-team" style="display:none" data-i18n="add_team"></button>
+      <button class="link" id="btn-edit" data-i18n="edit"></button>
+    </div>
+    <p class="muted" id="edit-hint" style="display:none; margin:-4px 4px 10px" data-i18n="drag_hint"></p>
+    <div id="teams" class="teams-grid"></div>
+  </section>
+
+  <section id="panel-shopping" class="panel">
+    <div class="sec"><h2 data-i18n="shop_h"></h2></div>
+    <div class="card">
+      <div style="font-weight:600" id="shop-count"></div>
+      <div class="progress"><div id="shop-progress" style="width:0"></div></div>
+    </div>
+    <div id="shopping"></div>
+  </section>
+
+  <section id="panel-history" class="panel">
+    <div class="sec"><h2 data-i18n="hist_h"></h2></div>
+    <p class="muted" style="margin:-4px 4px 0" data-i18n="hist_hint"></p>
+    <div id="history"></div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="recap" class="active"><svg class="i"><use href="#i-cal"/></svg><span data-i18n="tab_week"></span></button>
+  <button data-tab="teams"><svg class="i"><use href="#i-users"/></svg><span data-i18n="tab_teams"></span></button>
+  <button data-tab="shopping"><svg class="i"><use href="#i-cart"/></svg><span data-i18n="tab_shop"></span></button>
+  <button data-tab="history"><svg class="i"><use href="#i-clock"/></svg><span data-i18n="tab_hist"></span></button>
+</nav>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-head" id="sheet-head">
+    <div class="grabber"></div>
+    <div class="row" style="flex-wrap:nowrap">
+      <div style="flex:1">
+        <div class="sheet-title" id="sheet-title"></div>
+        <div class="muted" id="sheet-sub"></div>
+      </div>
+      <button class="icon" id="sheet-close" data-i18n-aria="close" style="background:var(--soft)"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label class="lbl" for="sheet-team" data-i18n="sheet_team"></label>
+      <select id="sheet-team"></select>
+    </div>
+    <p class="muted" style="margin:0 4px 10px" data-i18n="sheet_hint"></p>
+    <div id="sheet-courses"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <p id="modal-msg" style="margin:0 0 18px; font-weight:500"></p>
+    <div class="row" style="flex-wrap:nowrap">
+      <button class="btn ghost" id="modal-no" style="flex:1" data-i18n="cancel"></button>
+      <button class="btn" id="modal-yes" style="flex:1" data-i18n="confirm"></button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+  // ---------- Configuration Supabase (utilisée quand la page est hébergée hors de claude.ai, ex. GitHub Pages)
+  // La clé « anon / publishable » est faite pour être publique ; la sécurité vient des règles RLS de la table.
+  const SUPABASE_URL = '';
+  const SUPABASE_KEY = '';
+  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js';
+
+  const LOCAL_KEY = 'tirage-cuisine-noel-2026';
+  const THEME_KEY = 'tirage-cuisine-theme';
+  const LANG_KEY = 'tirage-cuisine-lang';
+  const DEF_START = '2026-12-20', DEF_END = '2026-12-26', MAX_DAYS = 60;
+  const MEALS = [{ key: 'midi', icon: 'i-sunrise' }, { key: 'soir', icon: 'i-night' }];
+  const COURSES = [
+    { key: 'entree', color: 'linear-gradient(135deg,#4fbf7d,#1e7a46)' },
+    { key: 'plat', color: 'linear-gradient(135deg,#e0464e,#a81d27)' },
+    { key: 'dessert', color: 'linear-gradient(135deg,#f3c95a,#d39a1c)' }];
+  const COLORS = [
+    'linear-gradient(135deg,#e0464e,#a81d27)', 'linear-gradient(135deg,#4fbf7d,#1e7a46)',
+    'linear-gradient(135deg,#f3c95a,#d39a1c)', 'linear-gradient(135deg,#a3485a,#6e1f33)',
+    'linear-gradient(135deg,#5fb3a1,#1f6f63)', 'linear-gradient(135deg,#f08a5d,#c4512b)',
+    'linear-gradient(135deg,#8fb85a,#4f7a24)', 'linear-gradient(135deg,#c9a27e,#8a5f3c)'];
+
+  // ---------- Traductions
+  const I18N = {
+    fr: {
+      locale: 'fr-FR', title: 'Cuisine de Noël',
+      range: (a, b) => `Du ${a} au ${b}`,
+      st_teams: 'équipes', st_people: 'participants', st_recipes: 'recettes choisies', st_ings: 'ingrédients pris',
+      sync_db: 'Connexion à la base partagée…', sync_ok: 'Synchronisé · partagé avec le groupe',
+      sync_offline: 'Hors ligne : données enregistrées sur cet appareil seulement', sync_saving: 'Enregistrement…',
+      sync_err: 'Erreur de sauvegarde, réessaie', sync_ro: 'Lecture seule : demande à l’organisateur un accès en modification',
+      sync_conn: 'Problème de connexion à la base partagée', ro_toast: 'Tu es en lecture seule',
+      tab_week: 'Semaine', tab_teams: 'Équipes', tab_shop: 'Courses', tab_hist: 'Historique',
+      week_h: 'La semaine', dates_btn: 'Dates', reassign: 'Re-répartir',
+      week_hint: 'Touche un repas pour choisir les recettes et gérer les ingrédients.',
+      week_empty: 'Tous les jours sont passés. Retrouve-les dans l’historique.',
+      dates_start: 'Premier jour', dates_end: 'Dernier jour', dates_save: 'Enregistrer',
+      days_n: n => `${n} jour${n > 1 ? 's' : ''}`, dates_err: 'Le dernier jour doit être après le premier',
+      dates_max: n => `${n} jours maximum`, dates_saved: n => `Semaine mise à jour : ${n} jour${n > 1 ? 's' : ''}`,
+      hist_h: 'Historique', hist_hint: 'Les jours passés sont rangés ici automatiquement.', hist_empty: 'Aucun jour passé pour l’instant.',
+      meal_midi: 'Midi', meal_soir: 'Soir',
+      c_entree: 'Entrée', c_plat: 'Plat', c_dessert: 'Dessert',
+      none_entree: 'Pas d’entrée', none_plat: 'Pas de plat', none_dessert: 'Pas de dessert',
+      ph_entree: 'Ex : velouté, foie gras, salade…', ph_plat: 'Ex : gratin dauphinois, chapon…', ph_dessert: 'Ex : bûche de Noël, tarte…',
+      to_choose: 'À choisir…', recipe_to_choose: 'Recette à choisir…', no_meal: 'Pas de repas',
+      taken_n: (a, b) => `${a}/${b} pris`, no_team: 'Aucune équipe',
+      participants_h: 'Participants', participants_hint: 'Un nom par ligne. Le tirage fait des équipes de 2 (une équipe de 3 si le nombre est impair).',
+      draw: 'Tirer au sort', teams_h: 'Équipes', add_team: '+ Équipe', edit: 'Modifier', done: 'Terminé',
+      drag_hint: 'Fais glisser une personne avec la poignée pour la changer d’équipe.',
+      teams_empty1: 'Aucune équipe pour l’instant.', teams_empty2: 'Ajoute les participants puis lance le tirage.',
+      team_n: n => `Équipe ${n}`, meals_n: n => `${n} repas`, empty: 'Vide', add_person: '+ Personne', del: 'Supprimer',
+      name_ph: 'Nom', team_name: 'Nom de l’équipe', person: 'Personne', remove: 'Retirer', drag: 'Glisser pour déplacer', no_name: 'Sans nom',
+      need2: 'Ajoute au moins 2 participants',
+      confirm_redraw: 'Refaire le tirage ? Les équipes actuelles seront remplacées. Les recettes et ingrédients sont conservés.',
+      drawn: n => `${n} équipes tirées au sort !`, draw_first: 'Fais d’abord le tirage des équipes',
+      confirm_reassign: n => `Re-répartir les équipes sur les ${n} repas à venir ?`, reassigned: 'Repas re-répartis', nothing_left: 'Aucun repas à venir',
+      confirm_del_team: n => `Supprimer « ${n} » ? Ses repas n’auront plus d’équipe.`,
+      sheet_team: 'Équipe', sheet_hint: 'Touche un plat pour l’ouvrir ou le fermer. Le bouton à droite indique si on le fait.',
+      recipe: 'Recette', notes: 'Notes / étapes', notes_ph: 'Lien de la recette, étapes, temps de cuisson…', ingredients: 'Ingrédients',
+      no_ings: 'Aucun ingrédient. Ajoute-les ci-dessous.', ing_ph: 'Ingrédient (ou + pour une ligne vide)', ing: 'Ingrédient', qty: 'Qté',
+      add: 'Ajouter', bought: 'Pris aux courses', make_it: 'On en fait ?', close: 'Fermer',
+      shop_h: 'Liste de courses', shop_count: (a, b) => `${a} sur ${b} ingrédients pris`, shop_none: 'Aucun ingrédient',
+      shop_empty: 'Ajoute les ingrédients depuis la semaine.', shop_all: 'Tout est pris !', recipe_q: 'Recette ?',
+      cancel: 'Annuler', confirm: 'Confirmer', night: 'Mode nuit', day: 'Mode jour', lang_to: 'Switch to English'
+    },
+    en: {
+      locale: 'en-GB', title: 'Christmas Cooking',
+      range: (a, b) => `From ${a} to ${b}`,
+      st_teams: 'teams', st_people: 'people', st_recipes: 'recipes chosen', st_ings: 'ingredients bought',
+      sync_db: 'Connecting to the shared database…', sync_ok: 'Synced · shared with the group',
+      sync_offline: 'Offline: data saved on this device only', sync_saving: 'Saving…',
+      sync_err: 'Save failed, try again', sync_ro: 'Read-only: ask the organiser for edit access',
+      sync_conn: 'Problem connecting to the shared database', ro_toast: 'You are read-only',
+      tab_week: 'Week', tab_teams: 'Teams', tab_shop: 'Shopping', tab_hist: 'History',
+      week_h: 'The week', dates_btn: 'Dates', reassign: 'Reshuffle',
+      week_hint: 'Tap a meal to choose the recipes and manage ingredients.',
+      week_empty: 'All the days are over. Find them in History.',
+      dates_start: 'First day', dates_end: 'Last day', dates_save: 'Save',
+      days_n: n => `${n} day${n > 1 ? 's' : ''}`, dates_err: 'The last day must be after the first',
+      dates_max: n => `${n} days maximum`, dates_saved: n => `Week updated: ${n} day${n > 1 ? 's' : ''}`,
+      hist_h: 'History', hist_hint: 'Past days are moved here automatically.', hist_empty: 'No past days yet.',
+      meal_midi: 'Lunch', meal_soir: 'Dinner',
+      c_entree: 'Starter', c_plat: 'Main', c_dessert: 'Dessert',
+      none_entree: 'No starter', none_plat: 'No main', none_dessert: 'No dessert',
+      ph_entree: 'E.g. soup, salad, terrine…', ph_plat: 'E.g. roast chicken, potato gratin…', ph_dessert: 'E.g. Yule log, pie…',
+      to_choose: 'To choose…', recipe_to_choose: 'Recipe to choose…', no_meal: 'No meal',
+      taken_n: (a, b) => `${a}/${b} bought`, no_team: 'No team',
+      participants_h: 'Participants', participants_hint: 'One name per line. The draw makes teams of 2 (one team of 3 if the number is odd).',
+      draw: 'Draw teams', teams_h: 'Teams', add_team: '+ Team', edit: 'Edit', done: 'Done',
+      drag_hint: 'Drag a person by the handle to move them to another team.',
+      teams_empty1: 'No teams yet.', teams_empty2: 'Add the participants, then draw the teams.',
+      team_n: n => `Team ${n}`, meals_n: n => `${n} meal${n > 1 ? 's' : ''}`, empty: 'Empty', add_person: '+ Person', del: 'Delete',
+      name_ph: 'Name', team_name: 'Team name', person: 'Person', remove: 'Remove', drag: 'Drag to move', no_name: 'No name',
+      need2: 'Add at least 2 participants',
+      confirm_redraw: 'Draw again? The current teams will be replaced. Recipes and ingredients are kept.',
+      drawn: n => `${n} teams drawn!`, draw_first: 'Draw the teams first',
+      confirm_reassign: n => `Reshuffle the teams over the ${n} upcoming meals?`, reassigned: 'Meals reshuffled', nothing_left: 'No upcoming meals',
+      confirm_del_team: n => `Delete “${n}”? Its meals will have no team.`,
+      sheet_team: 'Team', sheet_hint: 'Tap a course to open or close it. The switch on the right says whether we make it.',
+      recipe: 'Recipe', notes: 'Notes / steps', notes_ph: 'Recipe link, steps, cooking time…', ingredients: 'Ingredients',
+      no_ings: 'No ingredients. Add them below.', ing_ph: 'Ingredient (or + for an empty line)', ing: 'Ingredient', qty: 'Qty',
+      add: 'Add', bought: 'Bought', make_it: 'Making it?', close: 'Close',
+      shop_h: 'Shopping list', shop_count: (a, b) => `${a} of ${b} ingredients bought`, shop_none: 'No ingredients',
+      shop_empty: 'Add ingredients from the week.', shop_all: 'Everything is bought!', recipe_q: 'Recipe?',
+      cancel: 'Cancel', confirm: 'Confirm', night: 'Night mode', day: 'Day mode', lang_to: 'Passer en français'
+    }
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const icon = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+  let lang = lsGet(LANG_KEY) === 'en' ? 'en' : 'fr';
+  const t = (k, ...a) => { const v = I18N[lang][k] ?? I18N.fr[k] ?? k; return typeof v === 'function' ? v(...a) : v; };
+  let syncKey = 'sync_db';
+  const setSync = (k) => { syncKey = k; $('#sync').textContent = t(k); };
+
+  let toastTimer;
+  const toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); };
+  const ask = (msg) => new Promise(res => {
+    $('#modal-msg').textContent = msg; $('#modal').classList.add('open');
+    const done = (v) => { $('#modal').classList.remove('open'); $('#modal-yes').onclick = $('#modal-no').onclick = null; res(v); };
+    $('#modal-yes').onclick = () => done(true); $('#modal-no').onclick = () => done(false);
+  });
+  const timers = {};
+  const later = (key, fn, ms = 600) => { clearTimeout(timers[key]); timers[key] = setTimeout(() => { delete timers[key]; fn(); }, ms); };
+
+  // ---------- Dates
+  const parseISO = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const daysBetween = (a, b) => Math.round((b - a) / 864e5) + 1;
+  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const dayLabel = (d) => d.toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long' });
+  const shortDay = (d) => d.toLocaleDateString(t('locale'), { weekday: 'short', day: 'numeric' });
+
+  let DAYS = [], SLOTS = [];
+  function buildDays() {
+    const start = parseISO(S.config.start) || parseISO(DEF_START);
+    let end = parseISO(S.config.end) || parseISO(DEF_END);
+    if (end < start) end = start;
+    const n = Math.min(MAX_DAYS, daysBetween(start, end));
+    DAYS = []; SLOTS = [];
+    for (let i = 0; i < n; i++) {
+      const date = new Date(start); date.setDate(start.getDate() + i);
+      const iso = toISO(date), slots = MEALS.map(m => ({ id: `${iso}_${m.key}`, date, meal: m }));
+      DAYS.push({ iso, date, slots }); SLOTS.push(...slots);
+    }
+  }
+  const isPast = (date) => date < today0();
+  const upcomingSlots = () => SLOTS.filter(s => !isPast(s.date));
+
+  // ---------- Mode nuit
+  let themePref = lsGet(THEME_KEY);
+  function systemDark() {
+    const th = document.documentElement.dataset.theme;
+    if (th === 'dark' || th === 'light') return th === 'dark';
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function applyTheme() {
+    const dark = themePref ? themePref === 'dark' : systemDark();
+    document.documentElement.classList.toggle('dark', dark);
+    $('#theme-btn').innerHTML = icon(dark ? 'i-sun' : 'i-moon');
+    $('#theme-btn').setAttribute('aria-label', t(dark ? 'day' : 'night'));
+  }
+  $('#theme-btn').addEventListener('click', () => {
+    themePref = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    lsSet(THEME_KEY, themePref); applyTheme();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // ---------- Langue
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = t('title');
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+    $('#lang-btn').textContent = lang.toUpperCase();
+    $('#lang-btn').setAttribute('aria-label', t('lang_to'));
+    $('#btn-edit').textContent = t(editMode ? 'done' : 'edit');
+    $('#sync').textContent = t(syncKey);
+    applyTheme();
+  }
+  $('#lang-btn').addEventListener('click', () => {
+    lang = lang === 'fr' ? 'en' : 'fr'; lsSet(LANG_KEY, lang);
+    applyLang(); renderAll(true); updateDateCount();
+  });
+
+  // ---------- Données
+  const S = { config: { people: '', teams: [], start: DEF_START, end: DEF_END }, slots: {}, ings: {} };
+  let db = null, readOnly = false;
+  function normSlot(v) {
+    v = v || {};
+    const c = v.courses || {}, out = { teamId: v.teamId || null, courses: {} };
+    for (const k of COURSES) {
+      const x = c[k.key] || {}, legacy = k.key === 'plat';
+      out.courses[k.key] = { on: x.on === undefined ? true : !!x.on, recipe: x.recipe ?? (legacy ? v.recipe || '' : ''), notes: x.notes ?? (legacy ? v.notes || '' : '') };
+    }
+    return out;
+  }
+  function normConfig(d) {
+    return { people: d.people || '', teams: JSON.parse(JSON.stringify(d.teams || [])), start: d.start || DEF_START, end: d.end || DEF_END };
+  }
+  function saveLocal() { lsSet(LOCAL_KEY, JSON.stringify(S)); }
+  function loadLocal() {
+    try {
+      const s = JSON.parse(lsGet(LOCAL_KEY));
+      if (s && s.config) {
+        S.config = normConfig(s.config); S.ings = s.ings || {}; S.slots = {};
+        for (const k in s.slots || {}) S.slots[k] = normSlot(s.slots[k]);
+      }
+    } catch (e) {}
+  }
+  function onWriteError(e) {
+    console.warn(e);
+    if (String(e && (e.code || e.message)).match(/permission|not_granted|denied|writer/i)) { readOnly = true; setSync('sync_ro'); }
+    else setSync('sync_err');
+  }
+  const ok = () => setSync('sync_ok');
+  function write(path, data) {
+    if (!db) return saveLocal();
+    if (readOnly) return toast(t('ro_toast'));
+    setSync('sync_saving'); db.doc(path).set(data).then(ok, onWriteError);
+  }
+  function remove(path) {
+    if (!db) return saveLocal();
+    if (readOnly) return toast(t('ro_toast'));
+    db.doc(path).delete().then(ok, onWriteError);
+  }
+  const saveConfig = () => write('config/main', { people: S.config.people, teams: S.config.teams, start: S.config.start, end: S.config.end });
+  const saveSlot = (id) => { const s = slot(id); write('slots/' + id, { id, teamId: s.teamId || null, courses: s.courses }); };
+  const saveIng = (ing) => write('ings/' + ing.id, { ...ing });
+  const delIng = (id) => { delete S.ings[id]; remove('ings/' + id); };
+
+  function slot(id) { return S.slots[id] || (S.slots[id] = normSlot()); }
+  const ingsOf = (slotId, course) => Object.values(S.ings)
+    .filter(i => i.slot === slotId && (i.course || 'plat') === course)
+    .sort((a, b) => (a.created || 0) - (b.created || 0));
+  const activeIngs = (slotId) => COURSES.filter(c => slot(slotId).courses[c.key].on).flatMap(c => ingsOf(slotId, c.key));
+  const teamById = (id) => S.config.teams.find(x => x.id === id);
+  const teamColor = (tm) => tm ? COLORS[S.config.teams.indexOf(tm) % COLORS.length] : 'var(--line)';
+  const teamName = (tm) => { const m = /^(?:Équipe|Team) (\d+)$/.exec(tm.name || ''); return m ? t('team_n', +m[1]) : tm.name; };
+  const teamLabel = (tm) => tm ? (tm.members.filter(Boolean).join(' & ') || teamName(tm)) : t('no_team');
+  const initials = (tm) => tm ? (tm.members.filter(Boolean).map(m => m.trim()[0] || '').join('').toUpperCase().slice(0, 3) || '?') : '–';
+
+  // ---------- Onglets
+  document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + b.dataset.tab));
+    renderAll(true); scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+
+  // ---------- Réglage des dates
+  function updateDateCount() {
+    const a = parseISO($('#d-start').value), b = parseISO($('#d-end').value);
+    $('#d-count').textContent = a && b && b >= a ? t('days_n', daysBetween(a, b)) : '–';
+  }
+  $('#btn-dates').addEventListener('click', () => {
+    const card = $('#dates-card'), show = card.style.display === 'none';
+    card.style.display = show ? '' : 'none'; setDatesBtn(show);
+    if (show) { $('#d-start').value = S.config.start; $('#d-end').value = S.config.end; updateDateCount(); }
+  });
+  $('#d-start').addEventListener('input', () => {
+    const a = parseISO($('#d-start').value), b = parseISO($('#d-end').value);
+    if (a && b && b < a) $('#d-end').value = $('#d-start').value;
+    updateDateCount();
+  });
+  $('#d-end').addEventListener('input', updateDateCount);
+  function setDatesBtn(on) { $('#btn-dates').classList.toggle('on', on); $('#btn-dates').setAttribute('aria-expanded', on); }
+  $('#d-cancel').addEventListener('click', () => { $('#dates-card').style.display = 'none'; setDatesBtn(false); });
+  $('#d-save').addEventListener('click', () => {
+    const a = parseISO($('#d-start').value), b = parseISO($('#d-end').value);
+    if (!a || !b || b < a) return toast(t('dates_err'));
+    const n = daysBetween(a, b);
+    if (n > MAX_DAYS) return toast(t('dates_max', MAX_DAYS));
+    S.config.start = toISO(a); S.config.end = toISO(b);
+    saveConfig(); buildDays(); renderAll(true);
+    $('#dates-card').style.display = 'none'; setDatesBtn(false);
+    toast(t('dates_saved', n));
+  });
+
+  // ---------- Tirage
+  function assignSlots() {
+    const list = upcomingSlots();
+    if (!S.config.teams.length || !list.length) return;
+    let order = [];
+    while (order.length < list.length) order = order.concat(shuffle(S.config.teams.map(x => x.id)));
+    list.forEach((s, i) => { slot(s.id).teamId = order[i]; saveSlot(s.id); });
+  }
+  $('#people').addEventListener('input', e => { S.config.people = e.target.value; later('config', saveConfig); });
+  $('#btn-draw').addEventListener('click', async () => {
+    const names = S.config.people.split('\n').map(s => s.trim()).filter(Boolean);
+    if (names.length < 2) return toast(t('need2'));
+    if (S.config.teams.length && !(await ask(t('confirm_redraw')))) return;
+    const mixed = shuffle(names), teams = [];
+    for (let i = 0; i + 1 < mixed.length; i += 2) teams.push([mixed[i], mixed[i + 1]]);
+    if (mixed.length % 2) teams[teams.length - 1].push(mixed[mixed.length - 1]);
+    S.config.teams = teams.map((m, i) => ({ id: uid(), name: t('team_n', i + 1), members: m }));
+    saveConfig(); assignSlots(); renderAll(true);
+    toast(t('drawn', teams.length));
+  });
+  $('#btn-reassign').addEventListener('click', async () => {
+    if (!S.config.teams.length) return toast(t('draw_first'));
+    const n = upcomingSlots().length;
+    if (!n) return toast(t('nothing_left'));
+    if (!(await ask(t('confirm_reassign', n)))) return;
+    assignSlots(); renderAll(true); toast(t('reassigned'));
+  });
+
+  // ---------- Équipes
+  let editMode = false;
+  function setEdit(on) {
+    editMode = on;
+    $('#btn-edit').textContent = t(on ? 'done' : 'edit');
+    $('#btn-add-team').style.display = on ? '' : 'none';
+    $('#edit-hint').style.display = on ? '' : 'none';
+    if (!on) saveConfig();
+    renderAll(true);
+  }
+  $('#btn-edit').addEventListener('click', () => setEdit(!editMode));
+  $('#btn-add-team').addEventListener('click', () => {
+    S.config.teams.push({ id: uid(), name: t('team_n', S.config.teams.length + 1), members: [''] });
+    saveConfig(); renderTeams(true);
+  });
+
+  function renderTeams(force) {
+    const el = $('#teams');
+    if (!force && (el.contains(document.activeElement) || drag)) return;
+    if (!S.config.teams.length) {
+      el.innerHTML = `<div class="empty-state card" style="grid-column:1/-1">${esc(t('teams_empty1'))}<br>${esc(t('teams_empty2'))}</div>`;
+      return;
+    }
+    el.innerHTML = S.config.teams.map(tm => {
+      const slots = SLOTS.filter(s => S.slots[s.id]?.teamId === tm.id);
+      const head = (nameHtml) => `<div class="team-head"><div class="avatar" style="--c:${teamColor(tm)}">${esc(initials(tm))}</div><div style="flex:1">${nameHtml}<div class="muted" style="font-size:.8rem">${esc(t('meals_n', slots.length))}</div></div></div>`;
+      if (!editMode) return `<div class="team">
+          ${head(`<div class="team-name-t">${esc(teamName(tm))}</div>`)}
+          <div>${tm.members.filter(Boolean).map(m => `<span class="pill">${esc(m)}</span>`).join('') || `<span class="muted">${esc(t('empty'))}</span>`}</div>
+          <div class="chips">${slots.map(s => `<span class="chip">${esc(shortDay(s.date))} · ${esc(t('meal_' + s.meal.key).toLowerCase())}</span>`).join('')}</div></div>`;
+      return `<div class="team" data-team="${esc(tm.id)}">
+        ${head(`<input type="text" class="team-name" value="${esc(teamName(tm))}" aria-label="${esc(t('team_name'))}" style="font-weight:700; padding:7px 10px">`)}
+        <div class="mlist">${tm.members.map((m, mi) => `<div class="mrow" data-mi="${mi}">
+            <button class="grip" aria-label="${esc(t('drag'))}">${icon('i-grip')}</button>
+            <input type="text" class="member" data-mi="${mi}" value="${esc(m)}" placeholder="${esc(t('name_ph'))}" aria-label="${esc(t('person'))}">
+            <button class="icon del-member" data-mi="${mi}" aria-label="${esc(t('remove'))}">${icon('i-x')}</button></div>`).join('')}</div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn small ghost add-member">${esc(t('add_person'))}</button>
+          <span class="spacer"></span>
+          <button class="btn small ghost del-team" style="color:var(--red)">${esc(t('del'))}</button>
+        </div></div>`;
+    }).join('');
+  }
+  $('#teams').addEventListener('input', e => {
+    const card = e.target.closest('[data-team]'); if (!card) return;
+    const tm = teamById(card.dataset.team);
+    if (e.target.classList.contains('team-name')) tm.name = e.target.value;
+    if (e.target.classList.contains('member')) tm.members[+e.target.dataset.mi] = e.target.value;
+    later('config', saveConfig);
+  });
+  $('#teams').addEventListener('click', async e => {
+    const card = e.target.closest('[data-team]'); if (!card) return;
+    const tm = teamById(card.dataset.team);
+    if (e.target.closest('.add-member')) { tm.members.push(''); saveConfig(); renderTeams(true); document.querySelector(`[data-team="${tm.id}"] .mrow:last-child input`)?.focus(); }
+    else if (e.target.closest('.del-member')) { tm.members.splice(+e.target.closest('.del-member').dataset.mi, 1); saveConfig(); renderTeams(true); }
+    else if (e.target.closest('.del-team')) {
+      if (!(await ask(t('confirm_del_team', teamName(tm))))) return;
+      S.config.teams = S.config.teams.filter(x => x !== tm);
+      saveConfig();
+      Object.keys(S.slots).forEach(id => { if (S.slots[id].teamId === tm.id) { S.slots[id].teamId = null; saveSlot(id); } });
+      renderTeams(true);
+    }
+  });
+
+  // Glisser-déposer (souris et tactile)
+  let drag = null;
+  $('#teams').addEventListener('pointerdown', e => {
+    const grip = e.target.closest('.grip'); if (!grip) return;
+    e.preventDefault();
+    const row = grip.closest('.mrow'), card = row.closest('[data-team]');
+    const ghost = document.createElement('div'); ghost.className = 'drag-ghost';
+    ghost.textContent = row.querySelector('input').value || t('no_name');
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+    document.body.appendChild(ghost);
+    const ph = document.createElement('div'); ph.className = 'placeholder';
+    row.classList.add('dragging');
+    drag = { from: card.dataset.team, mi: +row.dataset.mi, ghost, ph, row, target: null, before: null };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const card = under && under.closest('#teams [data-team]');
+    document.querySelectorAll('#teams .team.drop').forEach(c => c !== card && c.classList.remove('drop'));
+    if (!card) { drag.target = null; drag.ph.remove(); return; }
+    card.classList.add('drop'); drag.target = card.dataset.team;
+    const list = card.querySelector('.mlist');
+    const rows = [...list.querySelectorAll('.mrow')].filter(r => r !== drag.row);
+    const before = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+    drag.before = before ? +before.dataset.mi : null;
+    list.insertBefore(drag.ph, before);
+  });
+  const endDrag = (e, cancel) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    d.ghost.remove(); d.ph.remove(); d.row.classList.remove('dragging');
+    document.querySelectorAll('#teams .team.drop').forEach(c => c.classList.remove('drop'));
+    if (cancel || !d.target) return;
+    const from = teamById(d.from), to = teamById(d.target);
+    if (!from || !to) return;
+    const [m] = from.members.splice(d.mi, 1);
+    let idx = d.before === null ? to.members.length : d.before;
+    if (from === to && d.before !== null && d.before > d.mi) idx--;
+    to.members.splice(idx, 0, m);
+    saveConfig(); renderAll(true);
+    if (from !== to) toast(`${m || t('person')} → ${teamName(to)}`);
+  };
+  document.addEventListener('pointerup', e => endDrag(e, false));
+  document.addEventListener('pointercancel', e => endDrag(e, true));
+
+  // ---------- Semaine et historique
+  function dayBlock(day, past) {
+    let html = `<div class="day ${past ? 'past' : ''}"><div class="day-title">${esc(dayLabel(day.date))}</div>`;
+    for (const s of day.slots) {
+      const data = slot(s.id), tm = teamById(data.teamId), ings = activeIngs(s.id);
+      const taken = ings.filter(i => i.taken).length;
+      const on = COURSES.filter(c => data.courses[c.key].on);
+      const lines = on.length ? on.map(c => {
+        const r = data.courses[c.key].recipe;
+        return `<span class="cline"><span class="ck" style="--c:${c.color}">${esc(t('c_' + c.key))}</span><span class="recipe ${r ? '' : 'empty'}">${r ? esc(r) : esc(t('to_choose'))}</span></span>`;
+      }).join('') : `<span class="recipe empty">${esc(t('no_meal'))}</span>`;
+      html += `<button class="meal" data-slot="${s.id}">
+        <span class="left">
+          <span class="avatar" style="--c:${teamColor(tm)}">${esc(initials(tm))}</span>
+          <span>
+            <span class="when"><svg class="i"><use href="#${s.meal.icon}"/></svg>${esc(t('meal_' + s.meal.key))}</span>
+            <div class="members">${esc(teamLabel(tm))}</div>
+            ${tm ? `<div class="tname">${esc(teamName(tm))}</div>` : ''}
+          </span>
+        </span>
+        <span class="right">${lines}
+          ${ings.length ? `<span class="count ${taken === ings.length ? 'full' : ''}"><svg class="i"><use href="#i-cart"/></svg>${esc(t('taken_n', taken, ings.length))}</span>` : ''}
+        </span></button>`;
+    }
+    return html + '</div>';
+  }
+  function renderRecap() {
+    const up = DAYS.filter(d => !isPast(d.date));
+    $('#recap').innerHTML = up.length ? up.map(d => dayBlock(d, false)).join('') : `<div class="empty-state card" style="margin-top:16px">${esc(t('week_empty'))}</div>`;
+  }
+  function renderHistory() {
+    const past = DAYS.filter(d => isPast(d.date)).reverse();
+    $('#history').innerHTML = past.length ? past.map(d => dayBlock(d, true)).join('') : `<div class="empty-state card" style="margin-top:16px">${esc(t('hist_empty'))}</div>`;
+  }
+  const openFrom = e => { const m = e.target.closest('.meal'); if (m) openSheet(m.dataset.slot); };
+  $('#recap').addEventListener('click', openFrom);
+  $('#history').addEventListener('click', openFrom);
+
+  // ---------- Panneau du bas
+  let cur = null;
+  const openState = {};
+  const isOpen = (k) => openState[cur + '_' + k] !== false;
+  function openSheet(id) {
+    cur = id; fillSheet(true);
+    $('#sheet').classList.add('open'); $('#backdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSheet() {
+    $('#sheet').classList.remove('open'); $('#backdrop').classList.remove('open');
+    document.body.style.overflow = ''; cur = null; renderAll(true);
+  }
+  function fillSheet(force) {
+    if (!cur) return;
+    const s = SLOTS.find(x => x.id === cur);
+    if (!s) return closeSheet();
+    const data = slot(cur), tm = teamById(data.teamId);
+    $('#sheet-title').textContent = `${dayLabel(s.date)} · ${t('meal_' + s.meal.key)}`;
+    $('#sheet-sub').textContent = tm ? `${teamName(tm)} · ${teamLabel(tm)}` : t('no_team');
+    if (force || document.activeElement !== $('#sheet-team')) {
+      $('#sheet-team').innerHTML = `<option value="">${esc(t('no_team'))}</option>` +
+        S.config.teams.map(t2 => `<option value="${esc(t2.id)}" ${t2.id === data.teamId ? 'selected' : ''}>${esc(teamName(t2))} · ${esc(teamLabel(t2))}</option>`).join('');
+    }
+    renderCourses(force);
+  }
+  function renderCourses(force) {
+    const box = $('#sheet-courses'), a = document.activeElement;
+    if (!force && box.contains(a) && (a.type === 'text' || a.tagName === 'TEXTAREA')) return;
+    const data = slot(cur);
+    box.innerHTML = COURSES.map(c => {
+      const cd = data.courses[c.key], open = cd.on && isOpen(c.key);
+      const ings = ingsOf(cur, c.key), taken = ings.filter(i => i.taken).length;
+      const sum = !cd.on ? esc(t('none_' + c.key)) : (cd.recipe ? esc(cd.recipe) : esc(t('recipe_to_choose')));
+      const label = t('c_' + c.key);
+      return `<div class="course ${cd.on ? '' : 'off'} ${open ? 'open' : ''}" data-course="${c.key}">
+        <div class="course-head">
+          <button class="course-tog" aria-expanded="${open}" ${cd.on ? '' : 'disabled'}>
+            <span class="cdot" style="--c:${c.color}">${esc(label[0])}</span>
+            <span style="flex:1"><b>${esc(label)}</b><span class="csum">${sum}${cd.on && ings.length ? ` · ${esc(t('taken_n', taken, ings.length))}` : ''}</span></span>
+            ${cd.on ? `<svg class="i chev"><use href="#i-chev"/></svg>` : ''}
+          </button>
+          <label class="toggle" title="${esc(t('make_it'))}"><input type="checkbox" class="course-on" ${cd.on ? 'checked' : ''} aria-label="${esc(t('make_it'))} ${esc(label)}"><span></span></label>
+        </div>
+        ${open ? `<div class="course-body">
+          <div class="field">
+            <label class="lbl">${esc(t('recipe'))}</label>
+            <input type="text" class="c-recipe" value="${esc(cd.recipe)}" placeholder="${esc(t('ph_' + c.key))}" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="lbl">${esc(t('notes'))}</label>
+            <textarea class="c-notes" placeholder="${esc(t('notes_ph'))}">${esc(cd.notes)}</textarea>
+          </div>
+          <div class="row"><div style="font-weight:700; flex:1">${esc(t('ingredients'))}</div><span class="muted">${ings.length ? esc(t('taken_n', taken, ings.length)) : ''}</span></div>
+          <div class="progress"><div style="width:${ings.length ? taken / ings.length * 100 : 0}%"></div></div>
+          <div>${ings.length ? ings.map(ingRow).join('') : `<div class="muted" style="padding:10px 0">${esc(t('no_ings'))}</div>`}</div>
+          <form class="ing-form row" style="margin-top:12px; flex-wrap:nowrap">
+            <input type="text" class="f-name" placeholder="${esc(t('ing_ph'))}" autocomplete="off" aria-label="${esc(t('ing'))}">
+            <input type="text" class="f-qty" placeholder="${esc(t('qty'))}" style="width:92px; flex:none" autocomplete="off" aria-label="${esc(t('qty'))}">
+            <button class="btn" type="submit" aria-label="${esc(t('add'))}" style="padding:0 16px; font-size:1.3rem">+</button>
+          </form>
+        </div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  $('#sheet-close').addEventListener('click', closeSheet);
+  $('#backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !$('#modal').classList.contains('open')) closeSheet(); });
+  {
+    const head = $('#sheet-head'), sheet = $('#sheet');
+    let y0 = null;
+    head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; sheet.style.transition = 'none'; head.setPointerCapture(e.pointerId); });
+    head.addEventListener('pointermove', e => { if (y0 !== null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+    const end = e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; sheet.style.transition = ''; sheet.style.transform = ''; if (dy > 120) closeSheet(); };
+    head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+  }
+  $('#sheet-team').addEventListener('change', e => { slot(cur).teamId = e.target.value || null; saveSlot(cur); fillSheet(true); });
+
+  const courseKey = (el) => el.closest('.course')?.dataset.course;
+  $('#sheet-courses').addEventListener('click', e => {
+    const tog = e.target.closest('.course-tog'); if (!tog) return;
+    const k = courseKey(tog); openState[cur + '_' + k] = !isOpen(k); renderCourses(true);
+  });
+  $('#sheet-courses').addEventListener('change', e => {
+    if (!e.target.classList.contains('course-on')) return;
+    const k = courseKey(e.target), id = cur;
+    slot(id).courses[k].on = e.target.checked;
+    if (e.target.checked) openState[id + '_' + k] = true;
+    saveSlot(id); renderCourses(true); renderStats();
+  });
+  $('#sheet-courses').addEventListener('input', e => {
+    const k = courseKey(e.target), id = cur; if (!k) return;
+    if (e.target.classList.contains('c-recipe')) slot(id).courses[k].recipe = e.target.value;
+    else if (e.target.classList.contains('c-notes')) slot(id).courses[k].notes = e.target.value;
+    else return;
+    const sum = e.target.closest('.course').querySelector('.csum');
+    if (e.target.classList.contains('c-recipe') && sum) sum.textContent = e.target.value || t('recipe_to_choose');
+    later('slot' + id, () => saveSlot(id));
+  });
+  $('#sheet-courses').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, k = courseKey(f);
+    const name = f.querySelector('.f-name').value.trim();   // peut rester vide
+    const ing = { id: uid(), slot: cur, course: k, name, qty: f.querySelector('.f-qty').value.trim(), taken: false, created: Date.now() };
+    S.ings[ing.id] = ing; saveIng(ing);
+    renderCourses(true); renderStats();
+    document.querySelector(name ? `#sheet-courses [data-course="${k}"] .f-name` : `#sheet-courses [data-ing="${ing.id}"] .ing-name`)?.focus();
+  });
+
+  const ingRow = (i) => `<div class="ing ${i.taken ? 'taken' : ''}" data-ing="${esc(i.id)}">
+      <label class="toggle" title="${esc(t('bought'))}"><input type="checkbox" class="ing-taken" ${i.taken ? 'checked' : ''} aria-label="${esc(t('bought'))}"><span></span></label>
+      <input type="text" class="ing-name name-in" value="${esc(i.name)}" placeholder="${esc(t('ing'))}" aria-label="${esc(t('ing'))}">
+      <input type="text" class="ing-qty qty" value="${esc(i.qty)}" placeholder="${esc(t('qty'))}" aria-label="${esc(t('qty'))}">
+      <button class="icon ing-del" aria-label="${esc(t('del'))}">${icon('i-x')}</button></div>`;
+  function bindIngList(box, rerender) {
+    box.addEventListener('input', e => {
+      const row = e.target.closest('.ing'); if (!row) return;
+      const ing = S.ings[row.dataset.ing]; if (!ing) return;
+      if (e.target.classList.contains('ing-name')) ing.name = e.target.value;
+      if (e.target.classList.contains('ing-qty')) ing.qty = e.target.value;
+      later('ing' + ing.id, () => saveIng(ing));
+    });
+    box.addEventListener('change', e => {
+      if (!e.target.classList.contains('ing-taken')) return;
+      const row = e.target.closest('.ing'), ing = S.ings[row.dataset.ing]; if (!ing) return;
+      ing.taken = e.target.checked; row.classList.toggle('taken', ing.taken);
+      saveIng(ing); rerender(false); renderStats();
+    });
+    box.addEventListener('click', e => {
+      if (!e.target.closest('.ing-del')) return;
+      delIng(e.target.closest('.ing').dataset.ing); rerender(true); renderStats();
+    });
+  }
+  bindIngList($('#sheet-courses'), () => renderCourses(true));
+  bindIngList($('#shopping'), (full) => renderShopping(full));   // un ingrédient coché reste à sa place, grisé
+
+  // ---------- Courses (jours à venir seulement)
+  function renderShopping(force) {
+    let total = 0, taken = 0, html = '';
+    for (const s of upcomingSlots()) {
+      const data = slot(s.id), tm = teamById(data.teamId);
+      for (const c of COURSES) {
+        if (!data.courses[c.key].on) continue;
+        const ings = ingsOf(s.id, c.key);
+        if (!ings.length) continue;
+        total += ings.length; taken += ings.filter(i => i.taken).length;
+        html += `<div class="card">
+          <div class="team-head" style="margin-bottom:4px">
+            <div class="avatar" style="--c:${teamColor(tm)}">${esc(initials(tm))}</div>
+            <div style="flex:1"><div style="font-weight:700"><span class="ck" style="--c:${c.color}">${esc(t('c_' + c.key))}</span> ${esc(data.courses[c.key].recipe || t('recipe_q'))}</div>
+            <div class="muted">${esc(shortDay(s.date))} · ${esc(t('meal_' + s.meal.key))} · ${esc(teamLabel(tm))}</div></div>
+          </div>${ings.map(ingRow).join('')}</div>`;
+      }
+    }
+    $('#shop-count').textContent = total ? t('shop_count', taken, total) : t('shop_none');
+    $('#shop-progress').style.width = total ? `${taken / total * 100}%` : '0';
+    const box = $('#shopping');
+    if (!force && box.contains(document.activeElement)) return;
+    box.innerHTML = html || `<div class="empty-state card">${esc(t('shop_empty'))}</div>`;
+  }
+
+  function renderStats() {
+    const people = S.config.teams.reduce((n, tm) => n + tm.members.filter(Boolean).length, 0);
+    let chosen = 0, planned = 0;
+    const up = upcomingSlots();
+    up.forEach(s => COURSES.forEach(c => { const cd = slot(s.id).courses[c.key]; if (cd.on) { planned++; if (cd.recipe.trim()) chosen++; } }));
+    const ings = up.flatMap(s => activeIngs(s.id));
+    $('#st-teams').textContent = S.config.teams.length;
+    $('#st-people').textContent = people;
+    $('#st-recipes').textContent = `${chosen}/${planned}`;
+    $('#st-ings').textContent = `${ings.filter(i => i.taken).length}/${ings.length}`;
+    const a = DAYS[0]?.date, b = DAYS[DAYS.length - 1]?.date;
+    if (a && b) {
+      const fmt = (d, y) => d.toLocaleDateString(t('locale'), { weekday: 'long', day: 'numeric', month: 'long', ...(y ? { year: 'numeric' } : {}) });
+      $('#hero-sub').textContent = `${t('range', fmt(a, false), fmt(b, true))} · ${t('days_n', DAYS.length)}`;
+    }
+  }
+  let lastDay = toISO(today0());
+  function renderAll(force) {
+    const p = $('#people');
+    if (force || document.activeElement !== p) p.value = S.config.people || '';
+    renderStats(); renderTeams(force); renderRecap(); renderHistory(); renderShopping(force); fillSheet(false);
+  }
+  // À minuit, le jour passé part dans l'historique
+  setInterval(() => { const d = toISO(today0()); if (d !== lastDay) { lastDay = d; renderAll(false); } }, 60000);
+
+  // ---------- Base Supabase : mêmes fonctions que la base claude.ai (doc / collection / onSnapshot)
+  // Toutes les données sont dans une table « kv » : une ligne par document (path = "slots/2026-12-20_midi", data = JSON).
+  function loadScript(src) {
+    return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  }
+  async function supabaseDb() {
+    if (!window.supabase) await loadScript(SUPABASE_JS);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const cache = new Map(), subs = [];
+    const notify = () => subs.forEach(f => f());
+    async function fetchAll() {
+      const { data, error } = await sb.from('kv').select('path,data');
+      if (error) throw error;
+      cache.clear(); data.forEach(r => cache.set(r.path, r.data));
+    }
+    await fetchAll();
+    sb.channel('kv-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'kv' }, p => {
+        if (p.eventType === 'DELETE') { if (p.old && p.old.path) cache.delete(p.old.path); }
+        else if (p.new && p.new.path) cache.set(p.new.path, p.new.data);
+        notify();
+      })
+      .subscribe();
+    // Au retour sur l'onglet, on recharge tout (au cas où des changements ont été manqués)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') fetchAll().then(notify, e => console.warn(e));
+    });
+    const snap = (path) => ({ exists: cache.has(path), id: path.split('/').pop(), data: () => cache.get(path) });
+    return {
+      doc: (path) => ({
+        set: async (d) => { cache.set(path, d); const { error } = await sb.from('kv').upsert({ path, data: d, updated_at: new Date().toISOString() }); if (error) throw error; },
+        delete: async () => { cache.delete(path); const { error } = await sb.from('kv').delete().eq('path', path); if (error) throw error; },
+        onSnapshot: (cb) => { const f = () => cb(snap(path)); subs.push(f); f(); }
+      }),
+      collection: (name) => ({
+        onSnapshot: (cb) => {
+          const f = () => cb({ docs: [...cache.keys()].filter(k => k.startsWith(name + '/') && k.split('/').length === 2).map(snap) });
+          subs.push(f); f();
+        }
+      })
+    };
+  }
+
+  // ---------- Démarrage
+  loadLocal();
+  buildDays();
+  applyLang();
+  renderAll(true);
+  setSync('sync_db');
+  const fallback = setTimeout(() => { if (!db) setSync('sync_offline'); }, 10000);
+  (async () => {
+    let api = null;
+    if (window.claude && window.claude.use) api = await window.claude.use('db').catch(() => null);
+    else if (SUPABASE_URL && SUPABASE_KEY) api = await supabaseDb().catch(e => { console.warn(e); return null; });
+    clearTimeout(fallback);
+    if (!api) { setSync('sync_offline'); return; }
+    db = api;
+    S.config = normConfig({}); S.slots = {}; S.ings = {};
+    buildDays(); renderAll(true); ok();
+    const err = (e) => { console.warn(e); setSync('sync_conn'); };
+    db.doc('config/main').onSnapshot(snap => {
+      if (snap.exists && !timers.config) { S.config = normConfig(snap.data()); buildDays(); }
+      renderAll(false);
+    }, err);
+    db.collection('slots').onSnapshot(q => {
+      const next = {};
+      q.docs.forEach(d => { const v = d.data(); const id = v.id || d.id; next[id] = normSlot(v); });
+      if (cur && S.slots[cur] && timers['slot' + cur]) next[cur] = S.slots[cur];
+      S.slots = next; renderAll(false);
+    }, err);
+    db.collection('ings').onSnapshot(q => {
+      const next = {};
+      q.docs.forEach(d => { const v = { ...d.data() }; v.id = v.id || d.id; next[v.id] = v; });
+      S.ings = next; renderAll(false);
+    }, err);
+  })();
+}
+</script>
+</body>
+</html>
